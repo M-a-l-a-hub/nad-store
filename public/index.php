@@ -295,9 +295,13 @@ $app->get('/api/commande/{number}/statut', static function ($request, $response,
 $app->get('/suivi', static function ($request, $response) use ($render) {
     return $render($response, 'tracking.twig', ['order' => null, 'searched' => false]);
 });
-$app->post('/suivi', static function ($request, $response) use ($input, $checkCsrf, $orders, $render) {
+$app->post('/suivi', static function ($request, $response) use ($input, $checkCsrf, $orders, $render, $rateLimiter, $ip, $flash) {
     if (!$checkCsrf($request)) return $response->withStatus(403);
     $body = $input($request);
+    if (!$rateLimiter->allow('order_tracking', $ip($request) ?? 'unknown', 12, 900)) {
+        $flash->error('Trop de recherches. Réessayez dans quelques minutes.');
+        return $redirect($response, '/suivi');
+    }
     $order = $orders->findForTracking((string) ($body['order_number'] ?? ''), (string) ($body['phone'] ?? ''));
     return $render($response, 'tracking.twig', ['order' => $order, 'searched' => true]);
 });
