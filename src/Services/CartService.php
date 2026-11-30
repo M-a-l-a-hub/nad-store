@@ -89,6 +89,10 @@ final class CartService
             $item['line_total_cdf'] = $lineTotal->formatCdf($rate);
         }
         unset($item);
+        $items = array_values(array_filter(
+            $items,
+            static fn (array $item): bool => (int) $item['quantity'] > 0
+        ));
 
         return [
             'cart_id' => $cartId,
