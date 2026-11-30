@@ -353,11 +353,25 @@ final class OrderService
         foreach ($ids as $orderId) {
             $this->pdo->beginTransaction();
             try {
+                // Re-check under lock: a webhook may have confirmed the payment
+                // after the initial candidate query but before this worker runs.
+                $lock = $this->pdo->prepare('SELECT status, expires_at FROM orders WHERE id = :id FOR UPDATE');
+                $lock->execute(['id' => $orderId]);
+                $current = $lock->fetch();
+                if (!$current
+                    || $current['status'] !== OrderStatus::PendingPayment->value
+                    || $current['expires_at'] === null
+                    || new \DateTimeImmutable((string) $current['expires_at']) >= new \DateTimeImmutable()
+                ) {
+                    $this->pdo->commit();
+                    continue;
+                }
+
                 $this->transitionStatusInternal($orderId, OrderStatus::Cancelled, null, 'Expiration automatique après 30 minutes sans paiement.');
                 $this->pdo->commit();
                 $count++;
             } catch (\Throwable $e) {
-                $this->pdo->rollBack();
+                if ($this->pdo->inTransaction()) $this->pdo->rollBack();
                 $this->logger->error('Erreur expiration commande', ['order_id' => $orderId, 'error' => $e->getMessage()]);
             }
         }
