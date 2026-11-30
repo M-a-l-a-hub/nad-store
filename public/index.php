@@ -539,6 +539,22 @@ $app->post('/admin/bannieres', static function ($request, $response) use ($input
     } catch (Throwable $e) { $flash->error($e->getMessage()); }
     return $redirect($response, '/admin/bannieres');
 });
+
+$app->post('/admin/promotions/{id}/toggle', static function ($request, $response, $args) use ($checkCsrf, $auth, $coupons, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $user = $auth->currentUser();
+    if (!$user || $user['role'] !== 'owner') return $response->withStatus(403);
+    $coupons->toggleActive((int) $args['id']);
+    return $redirect($response, '/admin/promotions');
+});
+$app->post('/admin/bannieres/{id}/toggle', static function ($request, $response, $args) use ($checkCsrf, $auth, $banners, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $user = $auth->currentUser();
+    if (!$user || $user['role'] !== 'owner') return $response->withStatus(403);
+    $banners->toggleActive((int) $args['id']);
+    return $redirect($response, '/admin/bannieres');
+});
+
 $app->get('/admin/parametres', static function ($request, $response) use ($render, $auth, $settings) {
     $user = $auth->currentUser();
     if (!$user || $user['role'] !== 'owner') return $response->withStatus(403);
