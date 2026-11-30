@@ -168,8 +168,8 @@ $app->get('/catalogue', static function ($request, $response) use ($render, $pro
         'brand_id' => (string) ($q['marque'] ?? ''),
         'size' => (string) ($q['taille'] ?? ''),
         'color' => (string) ($q['couleur'] ?? ''),
-        'prix_min' => (string) ($q['prix_min'] ?? ''),
-        'prix_max' => (string) ($q['prix_max'] ?? ''),
+        'prix_min' => is_numeric($q['prix_min'] ?? null) ? (string) $q['prix_min'] : '',
+        'prix_max' => is_numeric($q['prix_max'] ?? null) ? (string) $q['prix_max'] : '',
         'in_stock' => isset($q['disponible']),
         'tri' => (string) ($q['tri'] ?? 'nouveaute'),
     ];
@@ -459,9 +459,14 @@ $app->get('/admin/export/commandes.csv', static function ($request, $response) u
     $user = $auth->currentUser();
     if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
     $stream = fopen('php://temp', 'r+');
+    $csvSafe = static function ($value): string {
+        $text = (string) $value;
+        return preg_match('/^[\\s]*[=+@-]/', $text) ? "'" . $text : $text;
+    };
     fputcsv($stream, ['Commande','Date','Client','Téléphone','Commune','Sous-total USD','Livraison USD','Remise USD','Total USD','Paiement','Statut'], ';');
     foreach ($orders->listForAdmin() as $o) {
-        fputcsv($stream, [$o['order_number'],$o['created_at'],$o['customer_name'],$o['customer_phone'],$o['commune'],$o['subtotal'],$o['delivery_fee'],$o['discount'],$o['total'],$o['payment_method'],$o['status']], ';');
+        $row = [$o['order_number'],$o['created_at'],$o['customer_name'],$o['customer_phone'],$o['commune'],$o['subtotal'],$o['delivery_fee'],$o['discount'],$o['total'],$o['payment_method'],$o['status']];
+        fputcsv($stream, array_map($csvSafe, $row), ';');
     }
     rewind($stream);
     $csv = stream_get_contents($stream);
