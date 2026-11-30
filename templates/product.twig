@@ -1,6 +1,24 @@
 {% extends "layout.twig" %}
 {% block title %}{{ product.name }} — NAD’STORE{% endblock %}
 {% block description %}{{ product.description|default('Découvrez cette pièce NAD’STORE, disponible à Kinshasa.')|striptags|slice(0,155) }}{% endblock %}
+{% block head %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Product",
+  "name": {{ product.name|json_encode|raw }},
+  "description": {{ product.description|default('Pièce disponible chez NAD’STORE à Kinshasa.')|json_encode|raw }},
+  "image": [{% for image in product.images %}{{ image.url|json_encode|raw }}{% if not loop.last %},{% endif %}{% endfor %}],
+  "offers": {
+    "@type": "Offer",
+    "priceCurrency": "USD",
+    "price": {{ product.base_price|json_encode|raw }},
+    "availability": "https://schema.org/{{ product.variants|filter(v => v.available_qty > 0)|length > 0 ? 'InStock' : 'OutOfStock' }}",
+    "url": {{ (site_url ~ '/p/' ~ product.slug)|json_encode|raw }}
+  }
+}
+</script>
+{% endblock %}
 {% block content %}
 <div class="max-w-7xl mx-auto px-5 sm:px-6 py-8 text-xs text-neutral-400"><a href="/">Accueil</a> / <a href="/catalogue">Collection</a> / <span class="text-obsidian">{{ product.name }}</span></div>
 <div class="max-w-7xl mx-auto px-5 sm:px-6 grid lg:grid-cols-2 gap-8 lg:gap-16 pb-16">
