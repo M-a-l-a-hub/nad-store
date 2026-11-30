@@ -619,8 +619,17 @@ $app->post('/admin/produits', static function ($request, $response) use ($input,
     try {
         $name = trim((string) ($body['name'] ?? ''));
         $price = (string) ($body['base_price'] ?? '');
-        if ($name === '' || !preg_match('/^\d+(\.\d{1,2})?$/', $price) || (float) $price <= 0) {
-            throw new InvalidArgumentException('Nom ou prix du produit invalide.');
+        $sku = trim((string) ($body['sku'] ?? ''));
+        $size = trim((string) ($body['size'] ?? ''));
+        $color = trim((string) ($body['color'] ?? ''));
+        $image = trim((string) ($body['image_url'] ?? ''));
+        if ($name === '' || (int) ($body['category_id'] ?? 0) < 1
+            || !preg_match('/^\d+(\.\d{1,2})?$/', $price) || (float) $price <= 0
+            || $sku === '' || $size === '' || $color === '') {
+            throw new InvalidArgumentException('Nom, catégorie, prix et première variante sont obligatoires.');
+        }
+        if ($image !== '' && (!str_starts_with($image, '/assets/images/') || str_contains($image, '..'))) {
+            throw new InvalidArgumentException('L’image doit être un chemin local sous /assets/images/.');
         }
         $productId = $catalogService->createProduct([
             'name' => $name, 'category_id' => (int) ($body['category_id'] ?? 0),
@@ -630,15 +639,11 @@ $app->post('/admin/produits', static function ($request, $response) use ($input,
             'is_bestseller' => false, 'is_active' => true,
         ], (int) $user['id'], $ip($request));
         $catalogService->addVariant($productId, [
-            'sku' => (string) ($body['sku'] ?? ''), 'size' => (string) ($body['size'] ?? ''),
-            'color' => (string) ($body['color'] ?? ''), 'color_hex' => '#8b8176',
+            'sku' => $sku, 'size' => $size,
+            'color' => $color, 'color_hex' => '#8b8176',
             'stock_qty' => (int) ($body['stock_qty'] ?? 0), 'low_stock_threshold' => 2,
         ]);
-        $image = trim((string) ($body['image_url'] ?? ''));
         if ($image !== '') {
-            if (!str_starts_with($image, '/assets/images/') || str_contains($image, '..')) {
-                throw new InvalidArgumentException('L’image doit être un chemin local sous /assets/images/.');
-            }
             $catalogService->addImage($productId, $image, null, $name);
         }
         $flash->success('Produit créé. Vous pouvez ajouter d’autres variantes depuis la fiche de gestion.');
