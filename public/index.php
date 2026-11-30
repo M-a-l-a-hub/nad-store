@@ -106,6 +106,7 @@ $render = static function ($response, string $template, array $data = []) use ($
         'current_user' => $user,
         'cart_count' => $summary['item_count'],
         'usd_cdf_rate' => $settings->getUsdCdfRate(),
+        'whatsapp_number' => (string) ($_ENV['WHATSAPP_BUSINESS_NUMBER'] ?? getenv('WHATSAPP_BUSINESS_NUMBER') ?: ''),
         'flash_messages' => $flash->consume(),
     ]);
 };
