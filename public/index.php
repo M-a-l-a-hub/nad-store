@@ -604,6 +604,41 @@ $app->post('/admin/produits', static function ($request, $response) use ($input,
     return $redirect($response, '/admin/produits');
 });
 
+
+$app->post('/admin/produits/{id}/variantes', static function ($request, $response, $args) use ($input, $checkCsrf, $auth, $catalogService, $flash, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $user = $auth->currentUser();
+    if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
+    $body = $input($request);
+    try {
+        $catalogService->addVariant((int) $args['id'], [
+            'sku' => (string) ($body['sku'] ?? ''),
+            'size' => (string) ($body['size'] ?? ''),
+            'color' => (string) ($body['color'] ?? ''),
+            'color_hex' => (string) ($body['color_hex'] ?? '#111111'),
+            'stock_qty' => (int) ($body['stock_qty'] ?? 0),
+            'low_stock_threshold' => (int) ($body['low_stock_threshold'] ?? 2),
+        ]);
+        $flash->success('Variante ajoutée.');
+    } catch (Throwable $e) { $flash->error($e->getMessage()); }
+    return $redirect($response, '/admin/produits');
+});
+$app->post('/admin/produits/{id}/images', static function ($request, $response, $args) use ($input, $checkCsrf, $auth, $catalogService, $flash, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $user = $auth->currentUser();
+    if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
+    $body = $input($request);
+    $image = trim((string) ($body['image_url'] ?? ''));
+    try {
+        if ($image === '' || !str_starts_with($image, '/assets/images/') || str_contains($image, '..')) {
+            throw new InvalidArgumentException('Utilisez un chemin local sous /assets/images/.');
+        }
+        $catalogService->addImage((int) $args['id'], $image, (string) ($body['color'] ?? ''), null);
+        $flash->success('Image ajoutée.');
+    } catch (Throwable $e) { $flash->error($e->getMessage()); }
+    return $redirect($response, '/admin/produits');
+});
+
 $app->get('/admin/stock', static function ($request, $response) use ($render, $auth, $stock) {
     $user = $auth->currentUser();
     if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
