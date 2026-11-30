@@ -1,0 +1,27 @@
+{% extends "layout.twig" %}
+{% block title %}{{ product.name }} — NAD’STORE{% endblock %}
+{% block description %}{{ product.description|default('Découvrez cette pièce NAD’STORE, disponible à Kinshasa.')|striptags|slice(0,155) }}{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-5 sm:px-6 py-8 text-xs text-neutral-400"><a href="/">Accueil</a> / <a href="/catalogue">Collection</a> / <span class="text-obsidian">{{ product.name }}</span></div>
+<div class="max-w-7xl mx-auto px-5 sm:px-6 grid lg:grid-cols-2 gap-8 lg:gap-16 pb-16">
+  <div class="grid grid-cols-2 gap-3">
+    {% for image in product.images %}<div class="aspect-[.78] bg-sand overflow-hidden {{ loop.first ? 'col-span-2' : '' }}"><img src="{{ image.url }}" alt="{{ image.alt_text|default(product.name) }}" class="w-full h-full object-cover"></div>{% else %}<div class="col-span-2 aspect-[.8] bg-sand"><img src="/assets/images/products/accessoires-luxe.webp" alt="{{ product.name }}" class="w-full h-full object-cover"></div>{% endfor %}
+  </div>
+  <div class="lg:sticky lg:top-28 self-start pt-3">
+    <p class="eyebrow">{{ product.category_name }}</p><h1 class="font-display text-4xl sm:text-5xl mt-3">{{ product.name }}</h1>
+    <div class="mt-5 flex items-baseline gap-3"><span class="text-2xl font-semibold">{{ product.base_price|usd }}</span><span class="text-sm text-neutral-400">≈ {{ (product.base_price * rate)|number_format(0, ',', ' ') }} FC</span></div>
+    <p class="text-sm text-neutral-600 leading-7 mt-6">{{ product.description }}</p>
+    {% if product.material_care %}<div class="text-xs text-neutral-500 mt-4">{{ product.material_care }}</div>{% endif %}
+    <form action="/panier/ajouter" method="post" class="mt-8 space-y-5">
+      {{ csrf_field() }}
+      <div><label class="block text-xs font-semibold mb-3">Choisir une taille et une couleur</label><div class="space-y-2">
+      {% for v in product.variants %}<label class="flex items-center justify-between border rounded-xl px-4 py-3 cursor-pointer {{ v.available_qty <= 0 ? 'opacity-40 bg-sand' : 'hover:border-obsidian' }}"><span class="flex items-center gap-3"><input type="radio" name="variant_id" value="{{ v.id }}" required {{ v.available_qty <= 0 ? 'disabled' : '' }}><span class="w-4 h-4 rounded-full border" style="background:{{ v.color_hex }}"></span><span class="text-sm">{{ v.size }} · {{ v.color }}</span></span><span class="text-xs {{ v.available_qty <= 0 ? 'text-red-500' : 'text-neutral-400' }}">{{ v.available_qty > 0 ? v.available_qty ~ ' disponible(s)' : 'Épuisé' }}</span></label>{% endfor %}
+      </div></div>
+      <div class="flex items-center gap-3"><label class="text-xs" for="quantity">Quantité</label><input id="quantity" name="quantity" type="number" min="1" max="10" value="1" class="input-field max-w-24"></div>
+      <button class="btn-primary w-full" {% if product.variants|filter(v => v.available_qty > 0)|length == 0 %}disabled{% endif %}>Ajouter au panier <span>↗</span></button>
+    </form>
+    <div class="mt-8 border-t border-stone pt-6 grid grid-cols-2 gap-4 text-xs text-neutral-500"><span>✓ Livraison à Kinshasa</span><span>✓ Paiement à la livraison selon zone</span><span>✓ Assistance WhatsApp</span><span>✓ Retour sous conditions</span></div>
+    <a class="block text-sm underline underline-offset-4 mt-7" href="{{ whatsapp_url('243810000000', 'Bonjour, je souhaite des informations sur ' ~ product.name ~ ' : ' ~ site_url ~ '/p/' ~ product.slug) }}" target="_blank" rel="noopener">Une question sur cette pièce ? Écrivez-nous</a>
+  </div>
+</div>
+{% endblock %}
