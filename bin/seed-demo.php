@@ -51,7 +51,7 @@ foreach ($products as $item) {
         'category_id'=>$categoryIds[$item['category']], 'name'=>$item['name'], 'slug'=>$item['slug'],
         'description'=>'Une pièce sélectionnée par NAD’STORE. Coupe soignée, style intemporel et disponibilité selon la variante choisie.',
         'care'=>'Conseil : suivre les indications d’entretien figurant sur l’étiquette.',
-        'gender'=>$item['gender'], 'price'=>$item['price'], 'featured'=>$item['featured'], 'best'=>$item['best'],
+        'gender'=>$item['gender'], 'price'=>$item['price'], 'featured'=>$item['featured'] ? 'true' : 'false', 'best'=>$item['best'] ? 'true' : 'false',
     ]);
     $productId = (int) $stmt->fetchColumn();
 
