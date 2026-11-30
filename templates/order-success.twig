@@ -11,7 +11,7 @@
   <div class="bg-white border border-stone rounded-2xl p-6 text-left mt-10">
     <div class="flex justify-between text-sm"><span>Total de la commande</span><b>{{ order.total|usd }}</b></div>
     <div class="flex justify-between text-sm mt-3"><span>Livraison</span><b>{{ order.commune }}</b></div>
-    <div class="flex justify-between text-sm mt-3"><span>Paiement</span><b>{{ order.payment_method|payment_label }}</b></div>{% if order.payment.raw_payload.message %}<p class="text-xs text-neutral-500 leading-6 mt-4">{{ order.payment.raw_payload.message }}</p>{% endif %}
+    <div class="flex justify-between text-sm mt-3"><span>Paiement</span><b>{{ order.payment_method|payment_label }}</b></div>{% if order.payment and order.payment.raw_payload.message %}<p class="text-xs text-neutral-500 leading-6 mt-4">{{ order.payment.raw_payload.message }}</p>{% endif %}
   </div>
   <p class="text-xs text-neutral-500 mt-6">Conservez votre numéro de commande pour le suivi. Notre équipe vous contactera pour confirmer les détails de livraison.</p>
   <a href="/suivi" class="btn-primary mt-7">Suivre ma commande</a>
