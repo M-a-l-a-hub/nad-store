@@ -331,6 +331,11 @@ $app->get('/inscription', static function ($request, $response) use ($render) {
 $app->post('/inscription', static function ($request, $response) use ($input, $checkCsrf, $auth, $flash, $redirect) {
     if (!$checkCsrf($request)) return $response->withStatus(403);
     $body = $input($request);
+    $clientIp = $ip($request) ?? 'unknown';
+    if (!$rateLimiter->allow('registration', $clientIp, 5, 3600)) {
+        $flash->error('Trop de créations de compte depuis cette connexion. Réessayez plus tard.');
+        return $redirect($response, '/inscription');
+    }
     try {
         if (($body['password'] ?? '') !== ($body['password_confirm'] ?? '')) {
             throw new InvalidArgumentException('Les deux mots de passe ne correspondent pas.');
