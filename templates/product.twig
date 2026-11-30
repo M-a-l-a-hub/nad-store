@@ -21,7 +21,7 @@
       <button class="btn-primary w-full" {% if product.variants|filter(v => v.available_qty > 0)|length == 0 %}disabled{% endif %}>Ajouter au panier <span>↗</span></button>
     </form>
     <div class="mt-8 border-t border-stone pt-6 grid grid-cols-2 gap-4 text-xs text-neutral-500"><span>✓ Livraison à Kinshasa</span><span>✓ Paiement à la livraison selon zone</span><span>✓ Assistance WhatsApp</span><span>✓ Retour sous conditions</span></div>
-    <a class="block text-sm underline underline-offset-4 mt-7" href="{{ whatsapp_url('243810000000', 'Bonjour, je souhaite des informations sur ' ~ product.name ~ ' : ' ~ site_url ~ '/p/' ~ product.slug) }}" target="_blank" rel="noopener">Une question sur cette pièce ? Écrivez-nous</a>
+    {% if whatsapp_number %}<a class="block text-sm underline underline-offset-4 mt-7" href="{{ whatsapp_url(whatsapp_number, 'Bonjour, je souhaite des informations sur ' ~ product.name ~ ' : ' ~ site_url ~ '/p/' ~ product.slug) }}" target="_blank" rel="noopener">Une question sur cette pièce ? Écrivez-nous</a>{% endif %}
   </div>
 </div>
 {% endblock %}
