@@ -452,6 +452,113 @@ $app->get('/admin/commandes/{id}/bon.pdf', static function ($request, $response,
         ->withHeader('Content-Disposition', 'attachment; filename="' . $order['order_number'] . '-bon.pdf"');
 });
 
+
+$app->get('/admin/categories', static function ($request, $response) use ($render, $auth, $categories) {
+    $user = $auth->currentUser();
+    if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
+    return $render($response, 'admin/categories.twig', ['categories' => $categories->allForAdmin()]);
+});
+$app->post('/admin/categories', static function ($request, $response) use ($input, $checkCsrf, $auth, $categories, $flash, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $user = $auth->currentUser();
+    if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
+    $body = $input($request);
+    try {
+        $name = trim((string) ($body['name'] ?? ''));
+        if ($name === '') throw new InvalidArgumentException('Le nom de la catégorie est obligatoire.');
+        $categories->create([
+            'name' => $name, 'slug' => App\Support\Slugger::slugify($name),
+            'parent_id' => (int) ($body['parent_id'] ?? 0),
+            'position' => (int) ($body['position'] ?? 0),
+            'description' => '',
+            'is_active' => true,
+        ]);
+        $flash->success('Catégorie créée.');
+    } catch (Throwable $e) { $flash->error($e->getMessage()); }
+    return $redirect($response, '/admin/categories');
+});
+$app->post('/admin/categories/{id}/toggle', static function ($request, $response, $args) use ($checkCsrf, $auth, $categories, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $user = $auth->currentUser();
+    if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
+    $categories->toggleActive((int) $args['id']);
+    return $redirect($response, '/admin/categories');
+});
+$app->get('/admin/promotions', static function ($request, $response) use ($render, $auth, $coupons) {
+    $user = $auth->currentUser();
+    if (!$user || $user['role'] !== 'owner') return $response->withStatus(403);
+    return $render($response, 'admin/coupons.twig', ['coupons' => $coupons->all()]);
+});
+$app->post('/admin/promotions', static function ($request, $response) use ($input, $checkCsrf, $auth, $coupons, $flash, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $user = $auth->currentUser();
+    if (!$user || $user['role'] !== 'owner') return $response->withStatus(403);
+    $body = $input($request);
+    try {
+        $type = (string) ($body['type'] ?? '');
+        $value = (string) ($body['value'] ?? '');
+        if (!in_array($type, ['percent','fixed'], true) || !preg_match('/^\d+(\.\d{1,2})?$/', $value) || (float) $value <= 0 || ($type === 'percent' && (float) $value > 100)) {
+            throw new InvalidArgumentException('Les paramètres du code promo sont invalides.');
+        }
+        $coupons->create([
+            'code' => (string) ($body['code'] ?? ''), 'type' => $type, 'value' => $value,
+            'min_order' => (string) ($body['min_order'] ?? '0'),
+            'starts_at' => '', 'ends_at' => '', 'max_uses' => $body['max_uses'] ?? '',
+            'is_active' => true,
+        ]);
+        $flash->success('Code promotionnel créé.');
+    } catch (Throwable $e) { $flash->error($e->getMessage()); }
+    return $redirect($response, '/admin/promotions');
+});
+$app->get('/admin/bannieres', static function ($request, $response) use ($render, $auth, $banners) {
+    $user = $auth->currentUser();
+    if (!$user || $user['role'] !== 'owner') return $response->withStatus(403);
+    return $render($response, 'admin/banners.twig', ['banners' => $banners->all()]);
+});
+$app->post('/admin/bannieres', static function ($request, $response) use ($input, $checkCsrf, $auth, $banners, $flash, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $user = $auth->currentUser();
+    if (!$user || $user['role'] !== 'owner') return $response->withStatus(403);
+    $body = $input($request);
+    try {
+        $image = trim((string) ($body['image_url'] ?? ''));
+        if ($image === '' || !str_starts_with($image, '/assets/images/') || str_contains($image, '..')) {
+            throw new InvalidArgumentException('Utilisez une image déjà présente dans /assets/images/.');
+        }
+        $placement = in_array(($body['placement'] ?? ''), ['hero','promo'], true) ? $body['placement'] : 'hero';
+        $banners->create([
+            'title' => trim((string) ($body['title'] ?? '')),
+            'subtitle' => (string) ($body['subtitle'] ?? ''),
+            'badge_text' => (string) ($body['badge_text'] ?? ''),
+            'cta_label' => (string) ($body['cta_label'] ?? 'Découvrir'),
+            'cta_url' => (string) ($body['cta_url'] ?? '/catalogue'),
+            'image_url' => $image, 'placement' => $placement, 'position' => 0,
+            'starts_at' => '', 'ends_at' => '', 'is_active' => true,
+        ]);
+        $flash->success('Bannière créée.');
+    } catch (Throwable $e) { $flash->error($e->getMessage()); }
+    return $redirect($response, '/admin/bannieres');
+});
+$app->get('/admin/parametres', static function ($request, $response) use ($render, $auth, $settings) {
+    $user = $auth->currentUser();
+    if (!$user || $user['role'] !== 'owner') return $response->withStatus(403);
+    return $render($response, 'admin/settings.twig', ['rate' => $settings->getUsdCdfRate()]);
+});
+$app->post('/admin/parametres', static function ($request, $response) use ($input, $checkCsrf, $auth, $settings, $audit, $flash, $redirect, $ip) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $user = $auth->currentUser();
+    if (!$user || $user['role'] !== 'owner') return $response->withStatus(403);
+    $body = $input($request);
+    $rate = (int) ($body['usd_cdf_rate'] ?? 0);
+    if ($rate < 1 || $rate > 1000000) $flash->error('Taux de change invalide.');
+    else {
+        $settings->set('usd_cdf_rate', (string) $rate);
+        $audit->record((int) $user['id'], 'exchange_rate_updated', 'settings', null, ['usd_cdf_rate' => $rate], $ip($request));
+        $flash->success('Taux de change mis à jour.');
+    }
+    return $redirect($response, '/admin/parametres');
+});
+
 $app->get('/admin/produits', static function ($request, $response) use ($render, $auth, $products, $categories) {
     $user = $auth->currentUser();
     if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
