@@ -34,6 +34,7 @@ final class CartService
                 'expires' => time() + (86400 * 30),
                 'path' => '/',
                 'httponly' => true,
+                'secure' => ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_ENV['APP_ENV'] ?? 'local') === 'production')),
                 'samesite' => 'Lax',
             ]);
         }
