@@ -9,6 +9,20 @@ on:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nadstore
+          POSTGRES_PASSWORD: nadstore_secret
+          POSTGRES_DB: nadstore
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nadstore -d nadstore"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -26,6 +40,14 @@ jobs:
         run: composer install --no-interaction --prefer-dist
       - name: PHP syntax check
         run: find src public bin db -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Create test database
+        env:
+          PGPASSWORD: nadstore_secret
+        run: createdb -h 127.0.0.1 -U nadstore nadstore_test
+      - name: Run database migrations and demo seed
+        env:
+          DATABASE_URL: pgsql://nadstore:nadstore_secret@127.0.0.1:5432/nadstore_test
+        run: vendor/bin/phinx migrate -e testing && php bin/seed-demo.php
       - name: Unit smoke tests
         run: composer test
       - name: Build frontend assets
