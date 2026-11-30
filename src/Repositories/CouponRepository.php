@@ -66,7 +66,7 @@ final class CouponRepository
         SQL);
         $stmt->execute(['id' => $couponId]);
         if ($stmt->rowCount() !== 1) {
-            throw new \\RuntimeException('Ce code promotionnel vient d’atteindre sa limite d’utilisation.');
+            throw new \RuntimeException('Ce code promotionnel vient d’atteindre sa limite d’utilisation.');
         }
     }
 
