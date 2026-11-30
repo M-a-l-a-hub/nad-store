@@ -347,10 +347,44 @@ $app->post('/deconnexion', static function ($request, $response) use ($checkCsrf
     $auth->logout();
     return $redirect($response, '/');
 });
-$app->get('/compte', static function ($request, $response) use ($render, $auth, $orders) {
+$app->get('/compte', static function ($request, $response) use ($render, $auth, $orders, $users, $zones) {
     $user = $auth->currentUser();
     if (!$user) return $response->withHeader('Location', '/connexion')->withStatus(302);
-    return $render($response, 'account.twig', ['orders' => $orders->findByUser((int) $user['id'])]);
+    return $render($response, 'account.twig', [
+        'orders' => $orders->findByUser((int) $user['id']),
+        'addresses' => $users->getAddresses((int) $user['id']),
+        'zones' => $zones->activeZones(),
+    ]);
+});
+
+
+$app->post('/compte/adresses', static function ($request, $response) use ($input, $checkCsrf, $auth, $users, $zones, $flash, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $user = $auth->currentUser();
+    if (!$user) return $response->withStatus(403);
+    $body = $input($request);
+    try {
+        $zoneId = (int) ($body['zone_id'] ?? 0);
+        if (!$zones->findActive($zoneId) || trim((string) ($body['address_line'] ?? '')) === '' || trim((string) ($body['phone'] ?? '')) === '') {
+            throw new InvalidArgumentException('Veuillez compléter les informations de livraison.');
+        }
+        $users->addAddress((int) $user['id'], [
+            'label' => (string) ($body['label'] ?? 'Domicile'),
+            'zone_id' => $zoneId,
+            'address_line' => (string) $body['address_line'],
+            'phone' => (string) $body['phone'],
+            'is_default' => !empty($body['is_default']),
+        ]);
+        $flash->success('Adresse enregistrée.');
+    } catch (Throwable $e) { $flash->error($e->getMessage()); }
+    return $redirect($response, '/compte');
+});
+$app->post('/compte/adresses/{id}/supprimer', static function ($request, $response, $args) use ($checkCsrf, $auth, $users, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $user = $auth->currentUser();
+    if (!$user) return $response->withStatus(403);
+    $users->deleteAddress((int) $user['id'], (int) $args['id']);
+    return $redirect($response, '/compte');
 });
 
 $app->get('/admin', static function ($request, $response) use ($render, $auth, $orders) {
@@ -381,6 +415,42 @@ $app->post('/admin/commandes/{id}/statut', static function ($request, $response,
     return $redirect($response, '/admin/commandes');
 });
 
+
+
+$app->get('/admin/clients', static function ($request, $response) use ($render, $auth, $users) {
+    $user = $auth->currentUser();
+    if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
+    $q = (string) ($request->getQueryParams()['q'] ?? '');
+    return $render($response, 'admin/customers.twig', [
+        'customers' => $users->listCustomersForAdmin($q),
+        'search' => $q,
+    ]);
+});
+$app->get('/admin/export/commandes.csv', static function ($request, $response) use ($auth, $orders) {
+    $user = $auth->currentUser();
+    if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
+    $stream = fopen('php://temp', 'r+');
+    fputcsv($stream, ['Commande','Date','Client','Téléphone','Commune','Sous-total USD','Livraison USD','Remise USD','Total USD','Paiement','Statut'], ';');
+    foreach ($orders->listForAdmin() as $o) {
+        fputcsv($stream, [$o['order_number'],$o['created_at'],$o['customer_name'],$o['customer_phone'],$o['commune'],$o['subtotal'],$o['delivery_fee'],$o['discount'],$o['total'],$o['payment_method'],$o['status']], ';');
+    }
+    rewind($stream);
+    $csv = stream_get_contents($stream);
+    fclose($stream);
+    $response->getBody()->write("\xEF\xBB\xBF" . $csv);
+    return $response->withHeader('Content-Type', 'text/csv; charset=utf-8')
+        ->withHeader('Content-Disposition', 'attachment; filename="nadstore-commandes.csv"');
+});
+$app->get('/admin/commandes/{id}/bon.pdf', static function ($request, $response, $args) use ($auth, $orders) {
+    $user = $auth->currentUser();
+    if (!$user || !in_array($user['role'], ['owner','manager','packer'], true)) return $response->withStatus(403);
+    $order = $orders->findById((int) $args['id']);
+    if (!$order) return $response->withStatus(404);
+    $pdf = (new App\Support\DeliverySlipPdf())->render($order, $order['items']);
+    $response->getBody()->write($pdf);
+    return $response->withHeader('Content-Type', 'application/pdf')
+        ->withHeader('Content-Disposition', 'attachment; filename="' . $order['order_number'] . '-bon.pdf"');
+});
 
 $app->get('/admin/produits', static function ($request, $response) use ($render, $auth, $products, $categories) {
     $user = $auth->currentUser();
