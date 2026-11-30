@@ -1,0 +1,344 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domain\OrderStatus;
+use App\Gateways\LogMailer;
+use App\Gateways\LogSmsWhatsApp;
+use App\Gateways\SandboxMobileMoneyGateway;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\BannerRepository;
+use App\Repositories\CartRepository;
+use App\Repositories\CategoryRepository;
+use App\Repositories\CouponRepository;
+use App\Repositories\DeliveryZoneRepository;
+use App\Repositories\OrderRepository;
+use App\Repositories\ProductRepository;
+use App\Repositories\SettingsRepository;
+use App\Repositories\UserRepository;
+use App\Services\AuthService;
+use App\Services\CartService;
+use App\Services\CatalogService;
+use App\Services\NotificationService;
+use App\Services\OrderService;
+use App\Services\StockService;
+use App\Support\Csrf;
+use App\Support\Database;
+use App\Support\Flash;
+use App\Support\RateLimiter;
+use App\Support\ViewHelpers;
+use Monolog\Handler\StreamHandler;
+use Monolog\Logger;
+use Slim\Factory\AppFactory;
+use Slim\Views\Twig;
+use Slim\Views\TwigMiddleware;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+if (is_file(dirname(__DIR__) . '/.env')) {
+    Dotenv\Dotenv::createImmutable(dirname(__DIR__))->safeLoad();
+}
+
+date_default_timezone_set('Africa/Kinshasa');
+$debug = filter_var($_ENV['APP_DEBUG'] ?? getenv('APP_DEBUG') ?: 'false', FILTER_VALIDATE_BOOL);
+$pdo = Database::createPdo((string) ($_ENV['DATABASE_URL'] ?? getenv('DATABASE_URL') ?: ''));
+$pdo->exec("SET TIME ZONE 'Africa/Kinshasa'");
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_ENV['APP_ENV'] ?? 'local') === 'production');
+    session_name('nadstore_session');
+    session_set_cookie_params([
+        'lifetime' => 0, 'path' => '/', 'secure' => $secure,
+        'httponly' => true, 'samesite' => 'Lax',
+    ]);
+    session_start();
+}
+
+$logPath = dirname(__DIR__) . '/' . ltrim((string) ($_ENV['LOG_PATH'] ?? 'storage/logs/app.log'), '/');
+if (!is_dir(dirname($logPath))) {
+    mkdir(dirname($logPath), 0775, true);
+}
+$logger = new Logger('nadstore');
+$logger->pushHandler(new StreamHandler($logPath, Logger::INFO));
+
+$csrf = new Csrf();
+$flash = new Flash();
+$settings = new SettingsRepository($pdo);
+$users = new UserRepository($pdo);
+$categories = new CategoryRepository($pdo);
+$products = new ProductRepository($pdo);
+$banners = new BannerRepository($pdo);
+$zones = new DeliveryZoneRepository($pdo);
+$carts = new CartRepository($pdo);
+$orders = new OrderRepository($pdo);
+$audit = new AuditLogRepository($pdo);
+$coupons = new CouponRepository($pdo);
+$cart = new CartService($carts, $settings);
+$auth = new AuthService($users, $pdo);
+$gateway = new SandboxMobileMoneyGateway((string) ($_ENV['PAYMENT_WEBHOOK_SECRET'] ?? getenv('PAYMENT_WEBHOOK_SECRET') ?: 'local-webhook-secret-change-me'));
+$mailer = new LogMailer($pdo, $logger);
+$sms = new LogSmsWhatsApp($pdo, $logger);
+$notifications = new NotificationService($mailer, $sms);
+$stock = new StockService($pdo, $audit);
+$orderService = new OrderService($pdo, $orders, $zones, $coupons, $settings, $stock, $cart, $gateway, $notifications, $audit, $logger);
+$catalogService = new CatalogService($pdo, $audit);
+$rateLimiter = new RateLimiter(dirname(__DIR__) . '/storage/rate-limits');
+
+$view = Twig::create(dirname(__DIR__) . '/templates', [
+    'cache' => ($_ENV['APP_ENV'] ?? 'local') === 'production' ? dirname(__DIR__) . '/storage/twig' : false,
+    'auto_reload' => $debug,
+]);
+$view->getEnvironment()->addExtension(new ViewHelpers($csrf));
+
+$app = AppFactory::create();
+$app->addBodyParsingMiddleware();
+$app->addRoutingMiddleware();
+$app->add(TwigMiddleware::create($app, $view));
+$app->addErrorMiddleware($debug, true, true);
+
+$render = static function ($response, string $template, array $data = []) use ($view, $auth, $cart, $flash, $settings) {
+    $user = $auth->currentUser();
+    $summary = $cart->getSummary($user ? (int) $user['id'] : null);
+    return $view->render($response, $template, $data + [
+        'site_name' => "NAD'STORE",
+        'site_url' => rtrim((string) ($_ENV['APP_URL'] ?? ''), '/'),
+        'current_user' => $user,
+        'cart_count' => $summary['item_count'],
+        'usd_cdf_rate' => $settings->getUsdCdfRate(),
+        'flash_messages' => $flash->consume(),
+    ]);
+};
+$input = static function ($request): array {
+    $body = $request->getParsedBody();
+    return is_array($body) ? $body : [];
+};
+$checkCsrf = static function ($request) use ($csrf): bool {
+    $body = $request->getParsedBody();
+    return $csrf->verify(is_array($body) ? (string) ($body['_csrf'] ?? '') : null);
+};
+$redirect = static function ($response, string $to, int $status = 302) {
+    return $response->withHeader('Location', $to)->withStatus($status);
+};
+$ip = static fn ($request): ?string => $request->getServerParams()['REMOTE_ADDR'] ?? null;
+
+$app->get('/sante', static function ($request, $response) use ($pdo) {
+    $pdo->query('SELECT 1');
+    $response->getBody()->write(json_encode(['status' => 'ok', 'app' => "NAD'STORE"], JSON_THROW_ON_ERROR));
+    return $response->withHeader('Content-Type', 'application/json');
+});
+
+$app->get('/', static function ($request, $response) use ($render, $categories, $products, $banners, $settings) {
+    return $render($response, 'home.twig', [
+        'categories' => $categories->getTree(),
+        'hero_banners' => $banners->activeByPlacement('hero'),
+        'promo_banners' => $banners->activeByPlacement('promo'),
+        'featured' => $products->getHomeSections('featured', 8),
+        'bestsellers' => $products->getHomeSections('bestseller', 4),
+        'new_arrivals' => $products->getNewArrivals(8),
+        'rate' => $settings->getUsdCdfRate(),
+    ]);
+});
+
+$app->get('/catalogue', static function ($request, $response) use ($render, $products, $categories) {
+    $q = $request->getQueryParams();
+    $filters = [
+        'q' => trim((string) ($q['q'] ?? '')),
+        'gender' => (string) ($q['genre'] ?? ''),
+        'brand_id' => (string) ($q['marque'] ?? ''),
+        'size' => (string) ($q['taille'] ?? ''),
+        'color' => (string) ($q['couleur'] ?? ''),
+        'prix_min' => (string) ($q['prix_min'] ?? ''),
+        'prix_max' => (string) ($q['prix_max'] ?? ''),
+        'in_stock' => isset($q['disponible']),
+        'tri' => (string) ($q['tri'] ?? 'nouveaute'),
+    ];
+    $result = $products->searchCatalog($filters, max(1, (int) ($q['page'] ?? 1)), 24);
+    return $render($response, 'catalog.twig', [
+        'catalog' => $result, 'filters' => $filters,
+        'categories' => $categories->getTree(),
+        'filter_options' => $products->getFilterOptions(),
+        'brands' => $categories->allBrands(),
+        'page_title' => $filters['q'] !== '' ? 'Résultats pour « ' . $filters['q'] . ' »' : 'La collection',
+    ]);
+});
+
+$app->get('/c/{slug}', static function ($request, $response, $args) use ($render, $products, $categories) {
+    $category = $categories->findBySlug((string) $args['slug']);
+    if (!$category) {
+        return $response->withStatus(404);
+    }
+    $q = $request->getQueryParams();
+    $filters = [
+        'q' => trim((string) ($q['q'] ?? '')), 'gender' => '',
+        'brand_id' => (string) ($q['marque'] ?? ''), 'size' => (string) ($q['taille'] ?? ''),
+        'color' => (string) ($q['couleur'] ?? ''), 'prix_min' => (string) ($q['prix_min'] ?? ''),
+        'prix_max' => (string) ($q['prix_max'] ?? ''), 'in_stock' => isset($q['disponible']),
+        'tri' => (string) ($q['tri'] ?? 'nouveaute'),
+        'category_ids' => $categories->getDescendantIds((int) $category['id']),
+    ];
+    return $render($response, 'catalog.twig', [
+        'catalog' => $products->searchCatalog($filters, max(1, (int) ($q['page'] ?? 1)), 24),
+        'filters' => $filters, 'categories' => $categories->getTree(),
+        'filter_options' => $products->getFilterOptions(), 'brands' => $categories->allBrands(),
+        'page_title' => (string) $category['name'], 'active_category' => $category,
+    ]);
+});
+
+$app->get('/p/{slug}', static function ($request, $response, $args) use ($render, $products, $settings) {
+    $product = $products->findBySlugWithDetails((string) $args['slug']);
+    if (!$product) return $response->withStatus(404);
+    return $render($response, 'product.twig', ['product' => $product, 'rate' => $settings->getUsdCdfRate()]);
+});
+
+$app->get('/api/suggestions', static function ($request, $response) use ($products) {
+    $q = (string) ($request->getQueryParams()['q'] ?? '');
+    $response->getBody()->write(json_encode($products->suggest($q), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+    return $response->withHeader('Content-Type', 'application/json; charset=utf-8');
+});
+
+$app->get('/panier', static function ($request, $response) use ($render, $cart, $auth) {
+    $user = $auth->currentUser();
+    return $render($response, 'cart.twig', ['summary' => $cart->getSummary($user ? (int) $user['id'] : null)]);
+});
+
+$app->post('/panier/ajouter', static function ($request, $response) use ($input, $checkCsrf, $cart, $auth, $flash, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    try {
+        $body = $input($request);
+        $user = $auth->currentUser();
+        $cart->add((int) ($body['variant_id'] ?? 0), max(1, (int) ($body['quantity'] ?? 1)), $user ? (int) $user['id'] : null);
+        $flash->success('Article ajouté à votre panier.');
+    } catch (Throwable $e) { $flash->error($e->getMessage()); }
+    return $redirect($response, '/panier');
+});
+
+$app->post('/panier/modifier', static function ($request, $response) use ($input, $checkCsrf, $cart, $auth, $flash, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $body = $input($request); $user = $auth->currentUser();
+    try { $cart->updateQuantity((int) ($body['variant_id'] ?? 0), (int) ($body['quantity'] ?? 0), $user ? (int) $user['id'] : null); }
+    catch (Throwable $e) { $flash->error($e->getMessage()); }
+    return $redirect($response, '/panier');
+});
+
+$app->post('/panier/supprimer', static function ($request, $response) use ($input, $checkCsrf, $cart, $auth, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $body = $input($request); $user = $auth->currentUser();
+    $cart->updateQuantity((int) ($body['variant_id'] ?? 0), 0, $user ? (int) $user['id'] : null);
+    return $redirect($response, '/panier');
+});
+
+$app->get('/commande', static function ($request, $response) use ($render, $cart, $auth, $zones) {
+    $user = $auth->currentUser();
+    $summary = $cart->getSummary($user ? (int) $user['id'] : null);
+    if ($summary['items'] === []) return $response->withHeader('Location', '/panier')->withStatus(302);
+    return $render($response, 'checkout.twig', [
+        'summary' => $summary, 'zones' => $zones->activeZones(), 'user' => $user,
+    ]);
+});
+
+$app->post('/commande', static function ($request, $response) use ($input, $checkCsrf, $orderService, $auth, $flash, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    try {
+        $user = $auth->currentUser();
+        $order = $orderService->placeOrder($input($request), $user ? (int) $user['id'] : null);
+        return $redirect($response, '/commande/' . rawurlencode((string) $order['order_number']) . '/confirmation');
+    } catch (Throwable $e) {
+        $flash->error($e->getMessage());
+        return $redirect($response, '/commande');
+    }
+});
+
+$app->get('/commande/{number}/confirmation', static function ($request, $response, $args) use ($render, $orders, $auth) {
+    $order = $orders->findByOrderNumber((string) $args['number']);
+    if (!$order) return $response->withStatus(404);
+    $user = $auth->currentUser();
+    $isOwner = $user && (int) ($order['user_id'] ?? 0) === (int) $user['id'];
+    $isGuest = isset($_SESSION['last_order_number']) && hash_equals((string) $_SESSION['last_order_number'], (string) $order['order_number']);
+    if (!$isOwner && !$isGuest) return $response->withStatus(403);
+    return $render($response, 'order-success.twig', ['order' => $order]);
+});
+
+$app->get('/suivi', static function ($request, $response) use ($render) {
+    return $render($response, 'tracking.twig', ['order' => null, 'searched' => false]);
+});
+$app->post('/suivi', static function ($request, $response) use ($input, $checkCsrf, $orders, $render) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $body = $input($request);
+    $order = $orders->findForTracking((string) ($body['order_number'] ?? ''), (string) ($body['phone'] ?? ''));
+    return $render($response, 'tracking.twig', ['order' => $order, 'searched' => true]);
+});
+
+$app->get('/inscription', static fn ($request, $response) => $response->withHeader('Location', '/connexion')->withStatus(302));
+$app->get('/connexion', static function ($request, $response) use ($render) {
+    return $render($response, 'auth.twig', ['mode' => 'login']);
+});
+$app->post('/connexion', static function ($request, $response) use ($input, $checkCsrf, $auth, $rateLimiter, $flash, $redirect, $ip) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $body = $input($request); $addr = $ip($request) ?? 'unknown';
+    if (!$rateLimiter->allow('login', $addr, 8, 900)) {
+        $flash->error('Trop de tentatives. Réessayez dans 15 minutes.');
+        return $redirect($response, '/connexion');
+    }
+    $user = $auth->attemptLogin((string) ($body['identifier'] ?? ''), (string) ($body['password'] ?? ''));
+    if (!$user) {
+        $flash->error('Identifiants incorrects.');
+        return $redirect($response, '/connexion');
+    }
+    return $redirect($response, in_array($user['role'], ['owner','manager','packer'], true) ? '/admin' : '/compte');
+});
+$app->post('/deconnexion', static function ($request, $response) use ($checkCsrf, $auth, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $auth->logout();
+    return $redirect($response, '/');
+});
+$app->get('/compte', static function ($request, $response) use ($render, $auth, $orders) {
+    $user = $auth->currentUser();
+    if (!$user) return $response->withHeader('Location', '/connexion')->withStatus(302);
+    return $render($response, 'account.twig', ['orders' => $orders->findByUser((int) $user['id'])]);
+});
+
+$app->get('/admin', static function ($request, $response) use ($render, $auth, $orders) {
+    $user = $auth->currentUser();
+    if (!$user || !in_array($user['role'], ['owner','manager','packer'], true)) return $response->withHeader('Location', '/connexion')->withStatus(302);
+    if ($user['role'] === 'packer') return $response->withHeader('Location', '/admin/commandes')->withStatus(302);
+    return $render($response, 'admin/dashboard.twig', ['stats' => $orders->getDashboardStats()]);
+});
+$app->get('/admin/commandes', static function ($request, $response) use ($render, $auth, $orders) {
+    $user = $auth->currentUser();
+    if (!$user || !in_array($user['role'], ['owner','manager','packer'], true)) return $response->withHeader('Location', '/connexion')->withStatus(302);
+    return $render($response, 'admin/orders.twig', [
+        'orders' => $orders->listForAdmin($request->getQueryParams()),
+        'statuses' => OrderStatus::cases(),
+    ]);
+});
+$app->post('/admin/commandes/{id}/statut', static function ($request, $response, $args) use ($input, $checkCsrf, $auth, $orderService, $flash, $redirect, $ip) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $user = $auth->currentUser();
+    if (!$user || !in_array($user['role'], ['owner','manager','packer'], true)) return $response->withStatus(403);
+    $body = $input($request);
+    try {
+        $status = OrderStatus::tryFrom((string) ($body['status'] ?? ''));
+        if (!$status) throw new InvalidArgumentException('Statut invalide.');
+        $orderService->transitionStatus((int) $args['id'], $status, (int) $user['id'], (string) ($body['note'] ?? ''), $ip($request));
+        $flash->success('Statut de commande mis à jour.');
+    } catch (Throwable $e) { $flash->error($e->getMessage()); }
+    return $redirect($response, '/admin/commandes');
+});
+
+$app->get('/a-propos', static fn ($request, $response) => $response->withHeader('Location', '/pages/a-propos')->withStatus(302));
+$app->get('/pages/{slug}', static function ($request, $response, $args) use ($render) {
+    $pages = [
+        'a-propos' => ['À propos de NAD’STORE', 'Une sélection de pièces choisies avec soin, au cœur de Kinshasa. Notre ambition : rendre le style accessible, avec une expérience d’achat simple, claire et fiable.'],
+        'livraison-retours' => ['Livraison & retours', 'Nous livrons dans les communes de Kinshasa couvertes par notre service. Le délai indicatif est de 24 à 48 heures après confirmation. Pour une demande de retour, contactez notre équipe dans les 7 jours suivant la réception.'],
+        'confidentialite' => ['Confidentialité', 'Vos informations sont utilisées uniquement pour traiter vos commandes, organiser la livraison et assurer le service client. Nous ne stockons aucune donnée de carte bancaire. Vous pouvez demander l’accès ou la suppression de vos données via notre contact.'],
+        'cgv' => ['Conditions générales de vente', 'Les commandes sont confirmées après validation du paiement ou confirmation téléphonique pour le paiement à la livraison. Les prix sont affichés en USD ; l’équivalent CDF est indicatif et dépend du taux publié par la boutique.'],
+        'contact' => ['Contact', 'Notre équipe est à votre écoute pour vous conseiller sur les tailles, les disponibilités et les livraisons à Kinshasa. Écrivez-nous sur WhatsApp pour une réponse rapide.'],
+        'faq' => ['Questions fréquentes', 'Choisissez une taille et une couleur disponibles, ajoutez au panier puis indiquez votre commune et votre adresse. Vous pouvez payer par Mobile Money (mode sandbox tant que le compte marchand n’est pas configuré) ou à la livraison si votre zone l’autorise.'],
+    ];
+    $page = $pages[(string) $args['slug']] ?? null;
+    if (!$page) return $response->withStatus(404);
+    return $render($response, 'static.twig', ['title' => $page[0], 'content' => $page[1]]);
+});
+
+$app->run();
