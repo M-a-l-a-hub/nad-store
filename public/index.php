@@ -378,6 +378,96 @@ $app->post('/admin/commandes/{id}/statut', static function ($request, $response,
     return $redirect($response, '/admin/commandes');
 });
 
+
+$app->get('/admin/produits', static function ($request, $response) use ($render, $auth, $products, $categories) {
+    $user = $auth->currentUser();
+    if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
+    return $render($response, 'admin/products.twig', [
+        'products' => $products->listAllForAdmin(),
+        'categories' => $categories->allForAdmin(),
+    ]);
+});
+$app->post('/admin/produits', static function ($request, $response) use ($input, $checkCsrf, $auth, $catalogService, $flash, $redirect, $ip) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $user = $auth->currentUser();
+    if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
+    $body = $input($request);
+    try {
+        $name = trim((string) ($body['name'] ?? ''));
+        $price = (string) ($body['base_price'] ?? '');
+        if ($name === '' || !preg_match('/^\d+(\.\d{1,2})?$/', $price) || (float) $price <= 0) {
+            throw new InvalidArgumentException('Nom ou prix du produit invalide.');
+        }
+        $productId = $catalogService->createProduct([
+            'name' => $name, 'category_id' => (int) ($body['category_id'] ?? 0),
+            'description' => (string) ($body['description'] ?? ''),
+            'gender' => (string) ($body['gender'] ?? 'unisexe'),
+            'base_price' => $price, 'is_featured' => !empty($body['is_featured']),
+            'is_bestseller' => false, 'is_active' => true,
+        ], (int) $user['id'], $ip($request));
+        $catalogService->addVariant($productId, [
+            'sku' => (string) ($body['sku'] ?? ''), 'size' => (string) ($body['size'] ?? ''),
+            'color' => (string) ($body['color'] ?? ''), 'color_hex' => '#8b8176',
+            'stock_qty' => (int) ($body['stock_qty'] ?? 0), 'low_stock_threshold' => 2,
+        ]);
+        $image = trim((string) ($body['image_url'] ?? ''));
+        if ($image !== '') {
+            if (!str_starts_with($image, '/assets/images/') || str_contains($image, '..')) {
+                throw new InvalidArgumentException('L’image doit être un chemin local sous /assets/images/.');
+            }
+            $catalogService->addImage($productId, $image, null, $name);
+        }
+        $flash->success('Produit créé. Vous pouvez ajouter d’autres variantes depuis la fiche de gestion.');
+    } catch (Throwable $e) {
+        $flash->error($e->getMessage());
+    }
+    return $redirect($response, '/admin/produits');
+});
+
+$app->get('/admin/stock', static function ($request, $response) use ($render, $auth, $stock) {
+    $user = $auth->currentUser();
+    if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
+    return $render($response, 'admin/stock.twig', ['variants' => $stock->listVariantsWithAlerts()]);
+});
+$app->post('/admin/stock/{variant}/ajuster', static function ($request, $response, $args) use ($input, $checkCsrf, $auth, $stock, $flash, $redirect, $ip) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $user = $auth->currentUser();
+    if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
+    $body = $input($request);
+    try {
+        $delta = (int) ($body['delta'] ?? 0);
+        if ($delta === 0) throw new InvalidArgumentException('L’ajustement doit être différent de zéro.');
+        $stock->adjustStock((int) $args['variant'], $delta, 'adjustment', (int) $user['id'], (string) ($body['note'] ?? ''), $ip($request));
+        $flash->success('Stock ajusté avec succès.');
+    } catch (Throwable $e) { $flash->error($e->getMessage()); }
+    return $redirect($response, '/admin/stock');
+});
+$app->get('/admin/livraison', static function ($request, $response) use ($render, $auth, $zones) {
+    $user = $auth->currentUser();
+    if (!$user || $user['role'] !== 'owner') return $response->withStatus(403);
+    return $render($response, 'admin/zones.twig', ['zones' => $zones->allZones()]);
+});
+$app->post('/admin/livraison', static function ($request, $response) use ($input, $checkCsrf, $auth, $zones, $flash, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $user = $auth->currentUser();
+    if (!$user || $user['role'] !== 'owner') return $response->withStatus(403);
+    $body = $input($request);
+    try {
+        $commune = trim((string) ($body['commune'] ?? ''));
+        $fee = (string) ($body['fee'] ?? '');
+        if ($commune === '' || !preg_match('/^\d+(\.\d{1,2})?$/', $fee)) throw new InvalidArgumentException('Commune ou tarif invalide.');
+        $zones->upsert([
+            'commune' => $commune, 'fee' => $fee,
+            'estimated_hours' => (int) ($body['estimated_hours'] ?? 24),
+            'cod_allowed' => !empty($body['cod_allowed']),
+            'cod_max_amount' => '',
+            'is_active' => true,
+        ]);
+        $flash->success('Zone de livraison enregistrée.');
+    } catch (Throwable $e) { $flash->error($e->getMessage()); }
+    return $redirect($response, '/admin/livraison');
+});
+
 $app->get('/a-propos', static fn ($request, $response) => $response->withHeader('Location', '/pages/a-propos')->withStatus(302));
 $app->get('/pages/{slug}', static function ($request, $response, $args) use ($render) {
     $pages = [
