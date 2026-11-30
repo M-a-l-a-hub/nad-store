@@ -63,10 +63,21 @@ final class CartService
         foreach ($items as &$item) {
             $qty = (int) $item['quantity'];
             $available = max(0, (int) $item['available_qty']);
-            if ($available > 0 && $qty > $available) {
+            if ($available <= 0) {
+                $qty = 0;
+                $this->carts->setItemQuantity($cartId, (int) $item['variant_id'], 0);
+                $item['quantity'] = 0;
+                $item['unavailable'] = true;
+            } elseif ($qty > $available) {
                 $qty = $available;
                 $this->carts->setItemQuantity($cartId, (int) $item['variant_id'], $qty);
                 $item['quantity'] = $qty;
+            }
+            if ($qty === 0) {
+                $item['line_total'] = '0.00';
+                $item['line_total_usd'] = '$0.00';
+                $item['line_total_cdf'] = '0 FC';
+                continue;
             }
             $unit = Money::fromDecimal((string) $item['unit_price']);
             $lineTotal = $unit->multiply($qty);
