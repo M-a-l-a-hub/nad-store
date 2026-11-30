@@ -427,6 +427,7 @@ $app->get('/admin/commandes', static function ($request, $response) use ($render
     return $render($response, 'admin/orders.twig', [
         'orders' => $orders->listForAdmin($request->getQueryParams()),
         'statuses' => OrderStatus::cases(),
+        'filters' => $request->getQueryParams(),
     ]);
 });
 $app->post('/admin/commandes/{id}/statut', static function ($request, $response, $args) use ($input, $checkCsrf, $auth, $orderService, $flash, $redirect, $ip) {
