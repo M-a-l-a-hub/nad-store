@@ -1,5 +1,26 @@
 {% extends "layout.twig" %}
 {% block title %}{{ product.name }} — NAD’STORE{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const radios = document.querySelectorAll('input[name="variant_id"][data-price]');
+  const price = document.getElementById('product-price');
+  const cdf = document.getElementById('product-cdf');
+  const rate = {{ rate|json_encode|raw }};
+  const money = new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'});
+  const francs = new Intl.NumberFormat('fr-FR', {maximumFractionDigits:0});
+  const update = (radio) => {
+    const amount = Number(radio.dataset.price);
+    if (!Number.isFinite(amount)) return;
+    price.textContent = money.format(amount);
+    cdf.textContent = '≈ ' + francs.format(Math.round(amount * rate)) + ' FC';
+  };
+  radios.forEach((radio) => radio.addEventListener('change', () => update(radio)));
+  const selected = document.querySelector('input[name="variant_id"]:checked');
+  if (selected) update(selected);
+})();
+</script>
+{% endblock %}
 {% block description %}{{ product.description|default('Découvrez cette pièce NAD’STORE, disponible à Kinshasa.')|striptags|slice(0,155) }}{% endblock %}
 {% block head %}
 <script type="application/ld+json">
@@ -27,13 +48,14 @@
   </div>
   <div class="lg:sticky lg:top-28 self-start pt-3">
     <p class="eyebrow">{{ product.category_name }}</p><h1 class="font-display text-4xl sm:text-5xl mt-3">{{ product.name }}</h1>
-    <div class="mt-5 flex items-baseline gap-3"><span class="text-2xl font-semibold">{{ product.base_price|usd }}</span><span class="text-sm text-neutral-400">≈ {{ (product.base_price * rate)|number_format(0, ',', ' ') }} FC</span></div>
+    <div class="mt-5 flex items-baseline gap-3"><span id="product-price" class="text-2xl font-semibold">{{ product.base_price|usd }}</span><span id="product-cdf" class="text-sm text-neutral-400">≈ {{ (product.base_price * rate)|number_format(0, ',', ' ') }} FC</span></div>
     <p class="text-sm text-neutral-600 leading-7 mt-6">{{ product.description }}</p>
     {% if product.material_care %}<div class="text-xs text-neutral-500 mt-4">{{ product.material_care }}</div>{% endif %}
     <form action="/panier/ajouter" method="post" class="mt-8 space-y-5">
       {{ csrf_field() }}
+      {% set firstAvailable = product.variants|filter(v => v.available_qty > 0)|first %}
       <div><label class="block text-xs font-semibold mb-3">Choisir une taille et une couleur</label><div class="space-y-2">
-      {% for v in product.variants %}<label class="flex items-center justify-between border rounded-xl px-4 py-3 cursor-pointer {{ v.available_qty <= 0 ? 'opacity-40 bg-sand' : 'hover:border-obsidian' }}"><span class="flex items-center gap-3"><input type="radio" name="variant_id" value="{{ v.id }}" required {{ v.available_qty <= 0 ? 'disabled' : '' }}><span class="w-4 h-4 rounded-full border" style="background:{{ v.color_hex }}"></span><span class="text-sm">{{ v.size }} · {{ v.color }}</span></span><span class="text-xs {{ v.available_qty <= 0 ? 'text-red-500' : 'text-neutral-400' }}">{{ v.available_qty > 0 ? v.available_qty ~ ' disponible(s)' : 'Épuisé' }}</span></label>{% endfor %}
+      {% for v in product.variants %}<label class="flex items-center justify-between border rounded-xl px-4 py-3 cursor-pointer {{ v.available_qty <= 0 ? 'opacity-40 bg-sand' : 'hover:border-obsidian' }}"><span class="flex items-center gap-3"><input type="radio" name="variant_id" value="{{ v.id }}" data-price="{{ v.price_override|default(product.base_price) }}" required {{ v.available_qty <= 0 ? 'disabled' : '' }} {{ firstAvailable and firstAvailable.id == v.id ? 'checked' : '' }}><span class="w-4 h-4 rounded-full border" style="background:{{ v.color_hex }}"></span><span class="text-sm">{{ v.size }} · {{ v.color }}</span></span><span class="text-xs {{ v.available_qty <= 0 ? 'text-red-500' : 'text-neutral-400' }}">{{ v.available_qty > 0 ? v.available_qty ~ ' disponible(s)' : 'Épuisé' }}</span></label>{% endfor %}
       </div></div>
       <div class="flex items-center gap-3"><label class="text-xs" for="quantity">Quantité</label><input id="quantity" name="quantity" type="number" min="1" max="10" value="1" class="input-field max-w-24"></div>
       <button class="btn-primary w-full" {% if product.variants|filter(v => v.available_qty > 0)|length == 0 %}disabled{% endif %}>Ajouter au panier <span>↗</span></button>
