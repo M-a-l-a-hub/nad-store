@@ -178,26 +178,17 @@ final class OrderService
                 : 'Commande créée — en attente de confirmation Mobile Money.';
             $this->insertHistory($orderId, null, $initialStatus->value, $userId, $histNote);
 
-            // 6. Payment initiation
+            // 6. Create a pending payment record. The external API call is deliberately
+            // performed only after commit so a slow provider never holds DB locks.
             if ($method->isMobileMoney() || $method === PaymentMethod::Card) {
-                $orderRow = [
-                    'id' => $orderId,
-                    'order_number' => $orderNumber,
-                    'total' => $total->toDecimal(),
-                    'currency' => 'USD',
-                ];
-                $payResult = $this->gateway->initiate($orderRow, $paymentPhone, $method->value);
                 $payStmt = $this->pdo->prepare(<<<'SQL'
-                    INSERT INTO payments (order_id, provider, provider_ref, phone, amount, currency, status)
-                    VALUES (:order_id, :provider, :provider_ref, :phone, :amount, 'USD', :status)
+                    INSERT INTO payments (order_id, provider, phone, amount, currency, status)
+                    VALUES (:order_id, 'initializing', :phone, :amount, 'USD', 'initiated')
                 SQL);
                 $payStmt->execute([
                     'order_id' => $orderId,
-                    'provider' => $payResult->provider,
-                    'provider_ref' => $payResult->providerRef,
                     'phone' => $paymentPhone,
                     'amount' => $total->toDecimal(),
-                    'status' => $payResult->status->value,
                 ]);
             }
 
@@ -205,6 +196,59 @@ final class OrderService
         } catch (\Throwable $e) {
             $this->pdo->rollBack();
             throw $e;
+        }
+
+        if ($method->isMobileMoney() || $method === PaymentMethod::Card) {
+            try {
+                $payResult = $this->gateway->initiate([
+                    'id' => $orderId,
+                    'order_number' => $orderNumber,
+                    'total' => $total->toDecimal(),
+                    'currency' => 'USD',
+                ], $paymentPhone, $method->value);
+
+                $updatePayment = $this->pdo->prepare(<<<'SQL'
+                    UPDATE payments
+                    SET provider = :provider,
+                        provider_ref = :provider_ref,
+                        status = CASE WHEN status = 'initiated' THEN :status ELSE status END,
+                        raw_payload = :payload
+                    WHERE order_id = :order_id
+                    ORDER BY id DESC
+                    LIMIT 1
+                SQL);
+                $updatePayment->execute([
+                    'provider' => $payResult->provider,
+                    'provider_ref' => $payResult->providerRef,
+                    'status' => $payResult->status->value,
+                    'payload' => json_encode(['message' => $payResult->message], JSON_UNESCAPED_UNICODE),
+                    'order_id' => $orderId,
+                ]);
+            } catch (\\Throwable $e) {
+                $this->logger->error('Impossible de lancer le paiement externe', [
+                    'order_id' => $orderId,
+                    'error' => $e->getMessage(),
+                ]);
+                $this->pdo->beginTransaction();
+                try {
+                    $lock = $this->pdo->prepare('SELECT status FROM orders WHERE id = :id FOR UPDATE');
+                    $lock->execute(['id' => $orderId]);
+                    $currentStatus = $lock->fetchColumn();
+                    $this->pdo->prepare("UPDATE payments SET status = 'failed' WHERE order_id = :id AND status = 'initiated'")
+                        ->execute(['id' => $orderId]);
+                    if ($currentStatus === OrderStatus::PendingPayment->value) {
+                        $this->transitionStatusInternal($orderId, OrderStatus::Cancelled, null, 'Échec du lancement du paiement.');
+                    }
+                    $this->pdo->commit();
+                } catch (\\Throwable $rollbackError) {
+                    if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+                    $this->logger->error('Erreur lors de la clôture après échec de paiement', [
+                        'order_id' => $orderId,
+                        'error' => $rollbackError->getMessage(),
+                    ]);
+                }
+                throw new \\RuntimeException('Le paiement n’a pas pu être lancé. Votre panier est conservé ; veuillez réessayer.');
+            }
         }
 
         // Clear cart and send confirmation notifications
