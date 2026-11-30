@@ -17,10 +17,11 @@ RUN apt-get update && apt-get install -y \
     libwebp-dev \
     libfreetype6-dev \
     libicu-dev \
+    libonig-dev \
     unzip \
     git \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
-    && docker-php-ext-install pdo pdo_pgsql pgsql intl gd zip opcache \
+    && docker-php-ext-install pdo pdo_pgsql pgsql intl gd zip mbstring opcache \
     && a2enmod rewrite headers expires \
     && rm -rf /var/lib/apt/lists/*
 
