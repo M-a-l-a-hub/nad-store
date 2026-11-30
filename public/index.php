@@ -123,6 +123,25 @@ $redirect = static function ($response, string $to, int $status = 302) {
 };
 $ip = static fn ($request): ?string => $request->getServerParams()['REMOTE_ADDR'] ?? null;
 
+
+$app->get('/sitemap.xml', static function ($request, $response) use ($pdo) {
+    $base = rtrim((string) ($_ENV['APP_URL'] ?? $request->getUri()->getScheme() . '://' . $request->getUri()->getHost()), '/');
+    $urls = [$base . '/'];
+    foreach ($pdo->query("SELECT slug FROM categories WHERE is_active = TRUE ORDER BY position, name")->fetchAll(PDO::FETCH_COLUMN) as $slug) {
+        $urls[] = $base . '/c/' . rawurlencode((string) $slug);
+    }
+    foreach ($pdo->query("SELECT slug FROM products WHERE is_active = TRUE ORDER BY updated_at DESC")->fetchAll(PDO::FETCH_COLUMN) as $slug) {
+        $urls[] = $base . '/p/' . rawurlencode((string) $slug);
+    }
+    $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+    foreach ($urls as $url) {
+        $xml .= '<url><loc>' . htmlspecialchars($url, ENT_XML1 | ENT_QUOTES, 'UTF-8') . '</loc></url>';
+    }
+    $xml .= '</urlset>';
+    $response->getBody()->write($xml);
+    return $response->withHeader('Content-Type', 'application/xml; charset=utf-8');
+});
+
 $app->get('/sante', static function ($request, $response) use ($pdo) {
     $pdo->query('SELECT 1');
     $response->getBody()->write(json_encode(['status' => 'ok', 'app' => "NAD'STORE"], JSON_THROW_ON_ERROR));
