@@ -242,6 +242,7 @@ $app->post('/commande', static function ($request, $response) use ($input, $chec
     try {
         $user = $auth->currentUser();
         $order = $orderService->placeOrder($input($request), $user ? (int) $user['id'] : null);
+        $_SESSION['last_order_number'] = (string) $order['order_number'];
         return $redirect($response, '/commande/' . rawurlencode((string) $order['order_number']) . '/confirmation');
     } catch (Throwable $e) {
         $flash->error($e->getMessage());
@@ -259,6 +260,35 @@ $app->get('/commande/{number}/confirmation', static function ($request, $respons
     return $render($response, 'order-success.twig', ['order' => $order]);
 });
 
+
+$app->post('/webhooks/paiement/{provider}', static function ($request, $response) use ($gateway, $orderService, $logger) {
+    try {
+        $event = $gateway->parseWebhook($request);
+        $orderService->handlePaymentWebhook($event);
+        $response->getBody()->write(json_encode(['received' => true], JSON_THROW_ON_ERROR));
+        return $response->withHeader('Content-Type', 'application/json');
+    } catch (Throwable $e) {
+        $logger->warning('Webhook paiement rejeté', ['error' => $e->getMessage()]);
+        $response->getBody()->write(json_encode(['received' => false], JSON_THROW_ON_ERROR));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    }
+});
+
+$app->get('/api/commande/{number}/statut', static function ($request, $response, $args) use ($orders, $auth) {
+    $order = $orders->findByOrderNumber((string) $args['number']);
+    if (!$order) return $response->withStatus(404);
+    $user = $auth->currentUser();
+    $owner = $user && (int) ($order['user_id'] ?? 0) === (int) $user['id'];
+    $guest = isset($_SESSION['last_order_number']) && hash_equals((string) $_SESSION['last_order_number'], (string) $order['order_number']);
+    if (!$owner && !$guest) return $response->withStatus(403);
+    $response->getBody()->write(json_encode([
+        'order_number' => $order['order_number'],
+        'status' => $order['status'],
+        'payment_status' => $order['payment']['status'] ?? null,
+    ], JSON_THROW_ON_ERROR));
+    return $response->withHeader('Content-Type', 'application/json');
+});
+
 $app->get('/suivi', static function ($request, $response) use ($render) {
     return $render($response, 'tracking.twig', ['order' => null, 'searched' => false]);
 });
@@ -269,7 +299,29 @@ $app->post('/suivi', static function ($request, $response) use ($input, $checkCs
     return $render($response, 'tracking.twig', ['order' => $order, 'searched' => true]);
 });
 
-$app->get('/inscription', static fn ($request, $response) => $response->withHeader('Location', '/connexion')->withStatus(302));
+$app->get('/inscription', static function ($request, $response) use ($render) {
+    return $render($response, 'auth-register.twig', []);
+});
+$app->post('/inscription', static function ($request, $response) use ($input, $checkCsrf, $auth, $flash, $redirect) {
+    if (!$checkCsrf($request)) return $response->withStatus(403);
+    $body = $input($request);
+    try {
+        if (($body['password'] ?? '') !== ($body['password_confirm'] ?? '')) {
+            throw new InvalidArgumentException('Les deux mots de passe ne correspondent pas.');
+        }
+        $user = $auth->register(
+            (string) ($body['full_name'] ?? ''),
+            !empty($body['email']) ? (string) $body['email'] : null,
+            !empty($body['phone']) ? (string) $body['phone'] : null,
+            (string) ($body['password'] ?? '')
+        );
+        $flash->success('Votre compte a été créé. Bienvenue chez NAD’STORE.');
+        return $redirect($response, '/compte');
+    } catch (Throwable $e) {
+        $flash->error($e->getMessage());
+        return $redirect($response, '/inscription');
+    }
+});
 $app->get('/connexion', static function ($request, $response) use ($render) {
     return $render($response, 'auth.twig', ['mode' => 'login']);
 });
