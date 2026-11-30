@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: nadstore-boutique
+    runtime: docker
+    plan: starter
+    healthCheckPath: /sante
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: PAYMENT_PROVIDER
+        value: flexpay
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false
+
+  - type: cron
+    name: nadstore-expire-orders
+    runtime: docker
+    schedule: "*/5 * * * *"
+    dockerCommand: "php bin/expire-orders.php"
+    envVars:
+      - key: DATABASE_URL
+        sync: false

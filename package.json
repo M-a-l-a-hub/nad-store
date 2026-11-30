@@ -1,0 +1,14 @@
+{
+  "name": "nadstore/assets",
+  "private": true,
+  "scripts": {
+    "build:css": "npx tailwindcss -i ./resources/css/app.css -o ./public/assets/app.css --minify",
+    "watch:css": "npx tailwindcss -i ./resources/css/app.css -o ./public/assets/app.css --watch",
+    "build:js": "cp ./node_modules/alpinejs/dist/cdn.min.js ./public/assets/alpine.min.js",
+    "build": "npm run build:css && npm run build:js"
+  },
+  "devDependencies": {
+    "alpinejs": "^3.14.1",
+    "tailwindcss": "^3.4.14"
+  }
+}

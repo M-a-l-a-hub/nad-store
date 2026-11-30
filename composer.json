@@ -1,0 +1,46 @@
+{
+  "name": "nadstore/boutique",
+  "description": "NAD'STORE — Boutique en ligne de vêtements à Kinshasa (Slim 4 + Twig + PostgreSQL 16)",
+  "type": "project",
+  "license": "proprietary",
+  "require": {
+    "php": "^8.3",
+    "ext-intl": "*",
+    "ext-json": "*",
+    "ext-mbstring": "*",
+    "ext-pdo": "*",
+    "ext-pdo_pgsql": "*",
+    "monolog/monolog": "^3.7",
+    "php-di/php-di": "^7.0",
+    "robmorgan/phinx": "^0.16",
+    "setasign/fpdf": "^1.8",
+    "slim/psr7": "^1.7",
+    "slim/slim": "^4.14",
+    "slim/twig-view": "^3.4",
+    "twig/twig": "^3.14",
+    "vlucas/phpdotenv": "^5.6"
+  },
+  "require-dev": {
+    "phpstan/phpstan": "^1.12"
+  },
+  "autoload": {
+    "psr-4": {
+      "App\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": "php bin/run-tests.php",
+    "analyse": "phpstan analyse src --level=6",
+    "migrate": "phinx migrate",
+    "seed": "phinx seed:run"
+  },
+  "config": {
+    "optimize-autoloader": true,
+    "sort-packages": true
+  }
+}

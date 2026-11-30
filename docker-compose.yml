@@ -1,0 +1,33 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8080:80"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: pgsql://nadstore:nadstore_secret@db:5432/nadstore
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./:/var/www/html
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: nadstore
+      POSTGRES_USER: nadstore
+      POSTGRES_PASSWORD: nadstore_secret
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nadstore -d nadstore"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:

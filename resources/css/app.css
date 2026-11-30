@@ -1,0 +1,52 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-ivory text-obsidian font-sans antialiased selection:bg-terracotta/20 selection:text-obsidian;
+  }
+  h1, h2, .font-editorial {
+    @apply font-display tracking-tight;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-3 bg-obsidian text-ivory font-medium text-sm tracking-wide rounded-full transition-all duration-200 hover:bg-charcoal active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-3 bg-white text-obsidian border border-stone font-medium text-sm tracking-wide rounded-full transition-all duration-200 hover:border-obsidian hover:bg-sand/50 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+  .btn-accent {
+    @apply inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-3 bg-terracotta text-white font-medium text-sm tracking-wide rounded-full transition-all duration-200 hover:brightness-110 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+  .input-field {
+    @apply w-full min-h-[44px] px-4 py-2.5 bg-white border border-stone rounded-xl text-sm text-obsidian placeholder:text-neutral-400 focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian transition;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+}
+
+/* Alpine cloak */
+[x-cloak] {
+  display: none !important;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #FAF8F5;
+}
+::-webkit-scrollbar-thumb {
+  background: #D6CEC4;
+  border-radius: 9999px;
+}
