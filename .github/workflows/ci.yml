@@ -54,3 +54,5 @@ jobs:
         run: composer test
       - name: Build frontend assets
         run: npm ci && npm run build
+      - name: Build production Docker image
+        run: docker build -t nadstore-ci .
