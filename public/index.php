@@ -328,7 +328,7 @@ $app->post('/suivi', static function ($request, $response) use ($input, $checkCs
 $app->get('/inscription', static function ($request, $response) use ($render) {
     return $render($response, 'auth-register.twig', []);
 });
-$app->post('/inscription', static function ($request, $response) use ($input, $checkCsrf, $auth, $flash, $redirect) {
+$app->post('/inscription', static function ($request, $response) use ($input, $checkCsrf, $auth, $flash, $redirect, $rateLimiter, $ip) {
     if (!$checkCsrf($request)) return $response->withStatus(403);
     $body = $input($request);
     $clientIp = $ip($request) ?? 'unknown';
