@@ -95,7 +95,12 @@ final class OrderRepository
         $stmt = $this->pdo->prepare('SELECT * FROM payments WHERE order_id = :id ORDER BY id DESC LIMIT 1');
         $stmt->execute(['id' => $orderId]);
         $row = $stmt->fetch();
-        return $row ?: null;
+        if (!$row) return null;
+        if (is_string($row['raw_payload'] ?? null)) {
+            $decoded = json_decode($row['raw_payload'], true);
+            $row['raw_payload'] = is_array($decoded) ? $decoded : [];
+        }
+        return $row;
     }
 
     /**
