@@ -720,7 +720,15 @@ $app->post('/admin/livraison', static function ($request, $response) use ($input
         $commune = trim((string) ($body['commune'] ?? ''));
         $fee = (string) ($body['fee'] ?? '');
         if ($commune === '' || !preg_match('/^\d+(\.\d{1,2})?$/', $fee)) throw new InvalidArgumentException('Commune ou tarif invalide.');
+        $existingId = null;
+        foreach ($zones->allZones() as $existingZone) {
+            if (mb_strtolower((string) $existingZone['commune']) === mb_strtolower($commune)) {
+                $existingId = (int) $existingZone['id'];
+                break;
+            }
+        }
         $zones->upsert([
+            'id' => $existingId,
             'commune' => $commune, 'fee' => $fee,
             'estimated_hours' => (int) ($body['estimated_hours'] ?? 24),
             'cod_allowed' => !empty($body['cod_allowed']),
