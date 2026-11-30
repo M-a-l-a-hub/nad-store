@@ -161,6 +161,7 @@ $app->get('/catalogue', static function ($request, $response) use ($render, $pro
         'filter_options' => $products->getFilterOptions(),
         'brands' => $categories->allBrands(),
         'page_title' => $filters['q'] !== '' ? 'Résultats pour « ' . $filters['q'] . ' »' : 'La collection',
+        'query_string' => http_build_query(array_filter($q, static fn ($v, $k) => $k !== 'page' && $v !== '', ARRAY_FILTER_USE_BOTH)),
     ]);
 });
 
@@ -183,6 +184,7 @@ $app->get('/c/{slug}', static function ($request, $response, $args) use ($render
         'filters' => $filters, 'categories' => $categories->getTree(),
         'filter_options' => $products->getFilterOptions(), 'brands' => $categories->allBrands(),
         'page_title' => (string) $category['name'], 'active_category' => $category,
+        'query_string' => http_build_query(array_filter($q, static fn ($v, $k) => $k !== 'page' && $v !== '', ARRAY_FILTER_USE_BOTH)),
     ]);
 });
 
