@@ -32,6 +32,12 @@
 {% if promo_banners|first %}
 <section class="max-w-7xl mx-auto px-5 sm:px-6 py-16"><div class="relative min-h-[270px] overflow-hidden bg-obsidian text-white grid md:grid-cols-2"><div class="p-8 sm:p-12 flex flex-col justify-center relative z-10"><p class="eyebrow text-terracotta">{{ promo_banners|first.badge_text }}</p><h2 class="font-display text-4xl mt-2">{{ promo_banners|first.title }}</h2><p class="text-white/65 text-sm mt-3 max-w-sm">{{ promo_banners|first.subtitle }}</p><a href="{{ promo_banners|first.cta_url }}" class="btn-accent self-start mt-6">{{ promo_banners|first.cta_label }}</a></div><img src="{{ promo_banners|first.image_url }}" alt="" class="w-full h-full min-h-[220px] object-cover opacity-80"></div></section>
 {% endif %}
+{% if new_arrivals %}
+<section class="max-w-7xl mx-auto px-5 sm:px-6 py-16">
+  <div class="mb-8"><p class="eyebrow">Fraîchement sélectionnées</p><h2 class="section-title">Les dernières arrivées</h2></div>
+  {% include "partials/product-grid.twig" with {items: new_arrivals, rate: rate} %}
+</section>
+{% endif %}
 {% if bestsellers %}
 <section class="max-w-7xl mx-auto px-5 sm:px-6 py-16"><div class="mb-8"><p class="eyebrow">Les favoris</p><h2 class="section-title">Les plus appréciés</h2></div>{% include "partials/product-grid.twig" with {items: bestsellers, rate: rate} %}</section>
 {% endif %}
