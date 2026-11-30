@@ -1,3 +1,12 @@
+FROM node:20-alpine AS assets
+WORKDIR /assets
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY resources ./resources
+COPY templates ./templates
+COPY tailwind.config.js ./
+RUN npm run build
+
 FROM php:8.3-apache
 
 RUN apt-get update && apt-get install -y \
@@ -16,17 +25,16 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
-RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
-    && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
+RUN sed -ri -e 's!/var/www/html!\${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
+    && sed -ri -e 's!/var/www/!\${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
-
 WORKDIR /var/www/html
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --optimize-autoloader --no-interaction
-
 COPY . .
-RUN mkdir -p storage/logs storage/cache public/uploads \
+COPY --from=assets /assets/public/assets /var/www/html/public/assets
+RUN mkdir -p storage/logs storage/cache storage/twig storage/rate-limits public/uploads \
     && chown -R www-data:www-data storage public/uploads
 
 EXPOSE 80
