@@ -52,6 +52,13 @@ final class AuthService
             throw new \InvalidArgumentException('Veuillez renseigner votre nom et au moins un email ou téléphone.');
         }
 
+        if ($email !== null && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw new \InvalidArgumentException('Adresse e-mail invalide.');
+        }
+        if ($phone !== null && !preg_match('/^\+?[0-9]{9,15}$/', $phone)) {
+            throw new \InvalidArgumentException('Numéro de téléphone invalide.');
+        }
+
         if (mb_strlen($password) < 8) {
             throw new \InvalidArgumentException('Le mot de passe doit contenir au moins 8 caractères.');
         }
