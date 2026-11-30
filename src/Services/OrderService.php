@@ -214,8 +214,6 @@ final class OrderService
                         status = CASE WHEN status = 'initiated' THEN :status ELSE status END,
                         raw_payload = :payload
                     WHERE order_id = :order_id
-                    ORDER BY id DESC
-                    LIMIT 1
                 SQL);
                 $updatePayment->execute([
                     'provider' => $payResult->provider,
@@ -224,7 +222,7 @@ final class OrderService
                     'payload' => json_encode(['message' => $payResult->message], JSON_UNESCAPED_UNICODE),
                     'order_id' => $orderId,
                 ]);
-            } catch (\\Throwable $e) {
+            } catch (\Throwable $e) {
                 $this->logger->error('Impossible de lancer le paiement externe', [
                     'order_id' => $orderId,
                     'error' => $e->getMessage(),
@@ -240,14 +238,14 @@ final class OrderService
                         $this->transitionStatusInternal($orderId, OrderStatus::Cancelled, null, 'Échec du lancement du paiement.');
                     }
                     $this->pdo->commit();
-                } catch (\\Throwable $rollbackError) {
+                } catch (\Throwable $rollbackError) {
                     if ($this->pdo->inTransaction()) $this->pdo->rollBack();
                     $this->logger->error('Erreur lors de la clôture après échec de paiement', [
                         'order_id' => $orderId,
                         'error' => $rollbackError->getMessage(),
                     ]);
                 }
-                throw new \\RuntimeException('Le paiement n’a pas pu être lancé. Votre panier est conservé ; veuillez réessayer.');
+                throw new \RuntimeException('Le paiement n’a pas pu être lancé. Votre panier est conservé ; veuillez réessayer.');
             }
         }
 
