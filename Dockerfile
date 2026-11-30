@@ -5,7 +5,7 @@ RUN npm ci
 COPY resources ./resources
 COPY templates ./templates
 COPY tailwind.config.js ./
-RUN npm run build
+RUN mkdir -p public/assets && npm run build
 
 FROM php:8.3-apache
 
