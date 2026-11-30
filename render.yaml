@@ -14,7 +14,7 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: PAYMENT_PROVIDER
-        value: flexpay
+        value: sandbox
       - key: PAYMENT_WEBHOOK_SECRET
         sync: false
 
