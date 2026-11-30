@@ -40,6 +40,8 @@ jobs:
         run: composer install --no-interaction --prefer-dist
       - name: PHP syntax check
         run: find src public bin db -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Compile Twig templates
+        run: php bin/lint-templates.php
       - name: Create test database
         env:
           PGPASSWORD: nadstore_secret
