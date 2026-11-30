@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171714">
+  <title>{% block title %}NAD’STORE — Le style, à votre rythme{% endblock %}</title>
+  <meta name="description" content="{% block description %}Découvrez une sélection de vêtements et accessoires livrés à Kinshasa.{% endblock %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="icon" href="/assets/images/products/accessoires-luxe.webp">
+  {% block head %}{% endblock %}
+</head>
+<body class="min-h-screen flex flex-col">
+  <div class="bg-obsidian text-white text-center text-[11px] sm:text-xs tracking-[.16em] py-2.5 px-4">L’ÉLÉGANCE AU QUOTIDIEN · LIVRAISON À KINSHASA</div>
+  <header class="sticky top-0 z-40 bg-ivory/95 backdrop-blur border-b border-stone/70">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-[76px] flex items-center justify-between gap-4">
+      <a href="/" class="font-display text-[27px] sm:text-3xl tracking-[.12em] font-semibold text-obsidian">NAD<span class="text-terracotta">’</span>STORE</a>
+      <nav class="hidden md:flex items-center gap-8 text-[13px] font-medium tracking-wide">
+        <a class="hover:text-terracotta transition" href="/catalogue">La collection</a>
+        <a class="hover:text-terracotta transition" href="/catalogue?genre=femme">Femme</a>
+        <a class="hover:text-terracotta transition" href="/catalogue?genre=homme">Homme</a>
+        <a class="hover:text-terracotta transition" href="/pages/a-propos">Notre histoire</a>
+      </nav>
+      <div class="flex items-center gap-2 sm:gap-4 text-sm">
+        <form action="/catalogue" method="get" class="hidden lg:flex items-center border-b border-stone pb-1">
+          <input name="q" placeholder="Rechercher une pièce…" class="bg-transparent outline-none text-xs w-36" aria-label="Rechercher">
+          <button aria-label="Lancer la recherche" class="text-lg">⌕</button>
+        </form>
+        <a href="/connexion" aria-label="Mon compte" class="p-2 hover:text-terracotta">♙</a>
+        <a href="/panier" class="relative p-2 hover:text-terracotta" aria-label="Panier">♧ <span class="text-[10px] align-top">({{ cart_count|default(0) }})</span></a>
+        <button class="md:hidden p-2 text-xl" onclick="document.getElementById('mobile-menu').classList.toggle('hidden')" aria-label="Ouvrir le menu">☰</button>
+      </div>
+    </div>
+    <nav id="mobile-menu" class="hidden md:hidden px-5 pb-5 pt-1 border-t border-stone/70 bg-ivory">
+      <a class="block py-3 border-b border-stone/60" href="/catalogue">La collection</a>
+      <a class="block py-3 border-b border-stone/60" href="/catalogue?genre=femme">Femme</a>
+      <a class="block py-3 border-b border-stone/60" href="/catalogue?genre=homme">Homme</a>
+      <a class="block py-3" href="/pages/a-propos">Notre histoire</a>
+    </nav>
+  </header>
+
+  {% if flash_messages is defined and flash_messages %}
+  <div class="max-w-7xl w-full mx-auto px-4 pt-4 space-y-2">
+    {% for message in flash_messages %}
+      <div class="rounded-xl px-4 py-3 text-sm {{ message.type == 'error' ? 'bg-red-50 text-red-800 border border-red-100' : 'bg-emerald-50 text-emerald-800 border border-emerald-100' }}">{{ message.message }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <main class="flex-1">{% block content %}{% endblock %}</main>
+  <footer class="bg-obsidian text-white mt-20">
+    <div class="max-w-7xl mx-auto px-5 sm:px-6 py-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-10">
+      <div class="lg:col-span-2">
+        <div class="font-display text-3xl tracking-[.12em] mb-4">NAD’STORE</div>
+        <p class="text-white/60 text-sm leading-7 max-w-sm">Des pièces choisies avec intention. Un style affirmé, une expérience simple et une livraison au cœur de Kinshasa.</p>
+      </div>
+      <div><h3 class="text-xs tracking-[.2em] uppercase mb-5 text-white/50">La boutique</h3><div class="space-y-3 text-sm text-white/80"><a class="block hover:text-white" href="/catalogue">La collection</a><a class="block hover:text-white" href="/pages/a-propos">À propos</a><a class="block hover:text-white" href="/pages/contact">Contact</a><a class="block hover:text-white" href="/suivi">Suivre ma commande</a></div></div>
+      <div><h3 class="text-xs tracking-[.2em] uppercase mb-5 text-white/50">Informations</h3><div class="space-y-3 text-sm text-white/80"><a class="block hover:text-white" href="/pages/livraison-retours">Livraison & retours</a><a class="block hover:text-white" href="/pages/cgv">Conditions de vente</a><a class="block hover:text-white" href="/pages/confidentialite">Confidentialité</a><a class="block hover:text-white" href="/pages/faq">FAQ</a></div></div>
+    </div>
+    <div class="border-t border-white/10 py-5 text-center text-xs text-white/40">© {{ "now"|date("Y") }} NAD’STORE · Kinshasa, RDC</div>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
