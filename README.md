@@ -18,9 +18,9 @@ Application e-commerce PHP 8.3 / Slim 4 / Twig / PostgreSQL 16, pensée mobile-f
    ```
 4. Créer le compte propriétaire (remplacer les valeurs par les vraies coordonnées) :
    ```bash
-   docker compose exec app php bin/create-admin.php "Nom du propriétaire" admin@example.com +243XXXXXXXXX "UnMotDePasseLongEtUnique"
+   docker compose exec -it app php bin/create-admin.php "Nom du propriétaire" admin@example.com +243XXXXXXXXX
    ```
-   Pour ne pas utiliser un e-mail ou un téléphone, transmettre `-` à la place.
+   Le mot de passe est demandé de façon masquée. Pour ne pas utiliser un e-mail ou un téléphone, transmettre `-` à la place.
 5. Ouvrir [http://localhost:8080](http://localhost:8080).
 
 Les migrations sont exécutées au démarrage du conteneur. Les données du catalogue de démonstration (produits, prix, stocks, communes et frais) sont des exemples : il faut les vérifier et les remplacer avant toute ouverture au public.
