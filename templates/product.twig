@@ -1,26 +1,5 @@
 {% extends "layout.twig" %}
 {% block title %}{{ product.name }} — NAD’STORE{% endblock %}
-{% block scripts %}
-<script>
-(() => {
-  const radios = document.querySelectorAll('input[name="variant_id"][data-price]');
-  const price = document.getElementById('product-price');
-  const cdf = document.getElementById('product-cdf');
-  const rate = {{ rate|json_encode|raw }};
-  const money = new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'});
-  const francs = new Intl.NumberFormat('fr-FR', {maximumFractionDigits:0});
-  const update = (radio) => {
-    const amount = Number(radio.dataset.price);
-    if (!Number.isFinite(amount)) return;
-    price.textContent = money.format(amount);
-    cdf.textContent = '≈ ' + francs.format(Math.round(amount * rate)) + ' FC';
-  };
-  radios.forEach((radio) => radio.addEventListener('change', () => update(radio)));
-  const selected = document.querySelector('input[name="variant_id"]:checked');
-  if (selected) update(selected);
-})();
-</script>
-{% endblock %}
 {% block description %}{{ product.description|default('Découvrez cette pièce NAD’STORE, disponible à Kinshasa.')|striptags|slice(0,155) }}{% endblock %}
 {% block head %}
 <script type="application/ld+json">
@@ -64,4 +43,25 @@
     {% if whatsapp_number %}<a class="block text-sm underline underline-offset-4 mt-7" href="{{ whatsapp_url(whatsapp_number, 'Bonjour, je souhaite des informations sur ' ~ product.name ~ ' : ' ~ site_url ~ '/p/' ~ product.slug) }}" target="_blank" rel="noopener">Une question sur cette pièce ? Écrivez-nous</a>{% endif %}
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const radios = document.querySelectorAll('input[name="variant_id"][data-price]');
+  const price = document.getElementById('product-price');
+  const cdf = document.getElementById('product-cdf');
+  const rate = {{ rate|json_encode|raw }};
+  const money = new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'});
+  const francs = new Intl.NumberFormat('fr-FR', {maximumFractionDigits:0});
+  const update = (radio) => {
+    const amount = Number(radio.dataset.price);
+    if (!Number.isFinite(amount)) return;
+    price.textContent = money.format(amount);
+    cdf.textContent = '≈ ' + francs.format(Math.round(amount * rate)) + ' FC';
+  };
+  radios.forEach((radio) => radio.addEventListener('change', () => update(radio)));
+  const selected = document.querySelector('input[name="variant_id"]:checked');
+  if (selected) update(selected);
+})();
+</script>
 {% endblock %}
