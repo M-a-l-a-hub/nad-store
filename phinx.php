@@ -5,19 +5,19 @@ declare(strict_types=1);
 require_once __DIR__ . '/vendor/autoload.php';
 
 if (file_exists(__DIR__ . '/.env')) {
-    $dotenv = Dotenv\Dotenv::createImmutable(__DIR__);
-    $dotenv->safeLoad();
+    Dotenv\Dotenv::createImmutable(__DIR__)->safeLoad();
 }
 
 $databaseUrl = $_ENV['DATABASE_URL'] ?? getenv('DATABASE_URL') ?: 'pgsql://nadstore:nadstore_secret@localhost:5433/nadstore?socket=/tmp/nadstore_pgrun';
-$parts = parse_url($databaseUrl) ?: [];
-$query = [];
-if (!empty($parts['query'])) {
-    parse_str($parts['query'], $query);
+$parts = parse_url($databaseUrl);
+if ($parts === false) {
+    throw new InvalidArgumentException('DATABASE_URL invalide pour Phinx.');
 }
+$dbName = ltrim($parts['path'] ?? '/nadstore', '/');
 
-$host = !empty($query['socket']) ? $query['socket'] : ($parts['host'] ?? '127.0.0.1');
-$port = (int) ($parts['port'] ?? ($query['port'] ?? 5432));
+// Reuse the application's PDO factory so sslmode=require (Neon/hosted
+// PostgreSQL), Unix sockets and the normal connection options are respected.
+$connection = App\Support\Database::createPdo($databaseUrl);
 
 return [
     'paths' => [
@@ -29,30 +29,18 @@ return [
         'default_environment' => 'development',
         'development' => [
             'adapter' => 'pgsql',
-            'host' => $host,
-            'name' => ltrim($parts['path'] ?? '/nadstore', '/'),
-            'user' => $parts['user'] ?? 'nadstore',
-            'pass' => $parts['pass'] ?? 'nadstore_secret',
-            'port' => $port,
-            'charset' => 'utf8',
+            'name' => $dbName,
+            'connection' => $connection,
         ],
         'testing' => [
             'adapter' => 'pgsql',
-            'host' => $host,
-            'name' => 'nadstore_test',
-            'user' => $parts['user'] ?? 'nadstore',
-            'pass' => $parts['pass'] ?? 'nadstore_secret',
-            'port' => $port,
-            'charset' => 'utf8',
+            'name' => $dbName,
+            'connection' => $connection,
         ],
         'production' => [
             'adapter' => 'pgsql',
-            'host' => $host,
-            'name' => ltrim($parts['path'] ?? '/nadstore', '/'),
-            'user' => $parts['user'] ?? 'nadstore',
-            'pass' => $parts['pass'] ?? '',
-            'port' => $port,
-            'charset' => 'utf8',
+            'name' => $dbName,
+            'connection' => $connection,
         ],
     ],
     'version_order' => 'creation',
