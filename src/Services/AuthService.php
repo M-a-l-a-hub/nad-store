@@ -21,14 +21,21 @@ final class AuthService
     public function currentUser(): ?array
     {
         $userId = $_SESSION['user_id'] ?? null;
+        $lastActivity = (int) ($_SESSION['last_activity'] ?? 0);
+        if ($lastActivity > 0 && time() - $lastActivity > 1800) {
+            unset($_SESSION['user_id'], $_SESSION['last_activity']);
+            if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
+            return null;
+        }
         if (!is_int($userId) && !ctype_digit((string) $userId)) {
             return null;
         }
         $user = $this->users->findById((int) $userId);
         if (!$user || !$user['is_active']) {
-            unset($_SESSION['user_id']);
+            unset($_SESSION['user_id'], $_SESSION['last_activity']);
             return null;
         }
+        $_SESSION['last_activity'] = time();
         return $user;
     }
 
