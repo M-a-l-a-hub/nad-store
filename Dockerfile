@@ -40,4 +40,4 @@ RUN mkdir -p storage/logs storage/cache storage/twig storage/rate-limits public/
     && chown -R www-data:www-data storage public/uploads
 
 EXPOSE 80
-CMD ["sh", "-c", "vendor/bin/phinx migrate -e production && apache2-foreground"]
+CMD ["sh", "-c", "vendor/bin/phinx migrate -e production && if [ \"$SEED_DEMO\" = \"1\" ]; then php bin/seed-demo.php; fi && apache2-foreground"]

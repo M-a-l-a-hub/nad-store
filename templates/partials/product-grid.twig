@@ -6,7 +6,7 @@
     {% if p.is_bestseller %}<span class="absolute top-3 left-3 bg-white/90 px-2.5 py-1 text-[9px] uppercase tracking-widest">Favori</span>{% endif %}
     {% if p.total_available|default(0) <= 0 %}<span class="absolute bottom-3 left-3 bg-obsidian text-white px-2.5 py-1 text-[9px] uppercase tracking-widest">Épuisé</span>{% endif %}
   </div>
-  <div class="pt-3"><p class="text-[9px] uppercase tracking-[.17em] text-neutral-400">{{ p.category_name|default('Collection') }}</p><h3 class="text-sm font-medium mt-1 truncate">{{ p.name }}</h3><div class="flex items-center justify-between gap-2 mt-2"><span class="text-sm font-semibold">{{ p.base_price|usd }}</span><span class="text-[10px] text-neutral-400">≈ {{ (p.base_price * rate)|number_format(0, ',', ' ') }} FC</span></div></div>
+  <div class="pt-3"><p class="text-[10px] uppercase tracking-[.17em] text-neutral-500">{{ p.category_name|default('Collection') }}</p><h3 class="text-sm font-medium mt-1 truncate">{{ p.name }}</h3><div class="flex items-center justify-between gap-2 mt-2"><span class="text-sm font-semibold">{{ p.base_price|usd }}</span><span class="text-[11px] text-neutral-500">≈ {{ (p.base_price * rate)|number_format(0, ',', ' ') }} FC</span></div></div>
 </a>
 {% endfor %}
 </div>
