@@ -58,8 +58,16 @@ final class CouponRepository
 
     public function incrementUsage(int $couponId): void
     {
-        $stmt = $this->pdo->prepare('UPDATE coupons SET used_count = used_count + 1 WHERE id = :id');
+        $stmt = $this->pdo->prepare(<<<'SQL'
+            UPDATE coupons
+            SET used_count = used_count + 1
+            WHERE id = :id
+              AND (max_uses IS NULL OR used_count < max_uses)
+        SQL);
         $stmt->execute(['id' => $couponId]);
+        if ($stmt->rowCount() !== 1) {
+            throw new \RuntimeException('Ce code promotionnel vient d’atteindre sa limite d’utilisation.');
+        }
     }
 
     /**

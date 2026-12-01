@@ -1,0 +1,45 @@
+{% extends "layout.twig" %}
+{% block title %}Commande enregistrée — NAD’STORE{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto px-5 py-20 text-center">
+  <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 grid place-items-center text-3xl mx-auto">✓</div>
+  <p class="eyebrow mt-7">Merci pour votre confiance</p>
+  <h1 class="font-display text-4xl sm:text-5xl mt-3">Votre commande est enregistrée.</h1>
+  <p class="text-sm text-neutral-500 mt-5">Votre référence de commande</p>
+  <div class="font-semibold text-xl tracking-widest mt-2">{{ order.order_number }}</div>
+  <span id="order-status" data-status="{{ order.status }}" class="badge mt-4 {{ order.status|status_badge }}">{{ order.status|status_label }}</span>
+  <div class="bg-white border border-stone rounded-2xl p-6 text-left mt-10">
+    <div class="flex justify-between text-sm"><span>Total de la commande</span><b>{{ order.total|usd }}</b></div>
+    <div class="flex justify-between text-sm mt-3"><span>Livraison</span><b>{{ order.commune }}</b></div>
+    <div class="flex justify-between text-sm mt-3"><span>Paiement</span><b>{{ order.payment_method|payment_label }}</b></div>{% if order.payment and order.payment.raw_payload.message %}<p class="text-xs text-neutral-500 leading-6 mt-4">{{ order.payment.raw_payload.message }}</p>{% endif %}
+  </div>
+  <p class="text-xs text-neutral-500 mt-6">Conservez votre numéro de commande pour le suivi. Notre équipe vous contactera pour confirmer les détails de livraison.</p>
+  <a href="/suivi" class="btn-primary mt-7">Suivre ma commande</a>
+  <a href="/catalogue" class="block text-xs underline mt-5">Retour à la boutique</a>
+</div>
+{% endblock %}
+{% block scripts %}
+{% if order.status == 'pending_payment' %}
+<script>
+(() => {
+  const badge = document.getElementById('order-status');
+  const labels = {pending_payment:'En attente de paiement',confirmed:'Confirmée',preparing:'En préparation',shipped:'Expédiée',delivered:'Livrée',cancelled:'Annulée',refunded:'Remboursée'};
+  const url = '/api/commande/{{ order.order_number|url_encode }}/statut';
+  let attempts = 0;
+  const timer = window.setInterval(async () => {
+    attempts += 1;
+    try {
+      const response = await fetch(url, {headers:{'Accept':'application/json'}, cache:'no-store'});
+      if (!response.ok) return;
+      const data = await response.json();
+      badge.textContent = labels[data.status] || data.status;
+      badge.dataset.status = data.status;
+      if (data.status !== 'pending_payment' || attempts >= 100) window.clearInterval(timer);
+    } catch (_) {
+      if (attempts >= 100) window.clearInterval(timer);
+    }
+  }, 3000);
+})();
+</script>
+{% endif %}
+{% endblock %}

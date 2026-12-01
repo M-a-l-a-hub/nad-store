@@ -21,7 +21,8 @@ final class RateLimiter
 
         $fp = @fopen($file, 'c+');
         if ($fp === false) {
-            return true;
+            // Fail closed: a storage failure must never silently disable brute-force protection.
+            return false;
         }
 
         try {

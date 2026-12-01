@@ -24,9 +24,9 @@ final class Database
             ? (string) $query['socket']
             : ($parts['host'] ?? '127.0.0.1');
         $port = (int) ($parts['port'] ?? ($query['port'] ?? 5432));
-        $dbname = ltrim($parts['path'] ?? '/nadstore', '/');
-        $user = $parts['user'] ?? 'nadstore';
-        $pass = $parts['pass'] ?? '';
+        $dbname = rawurldecode(ltrim($parts['path'] ?? '/nadstore', '/'));
+        $user = rawurldecode($parts['user'] ?? 'nadstore');
+        $pass = rawurldecode($parts['pass'] ?? '');
 
         $dsn = sprintf('pgsql:host=%s;port=%d;dbname=%s', $host, $port, $dbname);
         if (!empty($query['sslmode'])) {

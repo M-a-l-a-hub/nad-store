@@ -69,8 +69,9 @@ final class ProductRepository
 
         if (!empty($filters['q'])) {
             $q = trim((string) $filters['q']);
-            $where[] = '(p.name ILIKE :q_like OR p.description ILIKE :q_like OR similarity(p.name, :q_raw) > 0.18)';
-            $params['q_like'] = '%' . $q . '%';
+            $where[] = '(p.name ILIKE :q_name OR p.description ILIKE :q_description OR similarity(p.name, :q_raw) > 0.18)';
+            $params['q_name'] = '%' . $q . '%';
+            $params['q_description'] = '%' . $q . '%';
             $params['q_raw'] = $q;
         }
 

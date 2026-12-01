@@ -1,0 +1,12 @@
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10">
+{% for p in items %}
+<a href="/p/{{ p.slug }}" class="group min-w-0">
+  <div class="relative aspect-[.78] overflow-hidden bg-sand">
+    {% if p.primary_image %}<img src="{{ p.primary_image }}" srcset="{{ img_srcset(p.primary_image) }}" sizes="(max-width: 640px) 48vw, 25vw" alt="{{ p.name }}" loading="lazy" class="w-full h-full object-cover transition duration-700 group-hover:scale-[1.04]">{% else %}<div class="w-full h-full grid place-items-center text-neutral-400">NAD’STORE</div>{% endif %}
+    {% if p.is_bestseller %}<span class="absolute top-3 left-3 bg-white/90 px-2.5 py-1 text-[9px] uppercase tracking-widest">Favori</span>{% endif %}
+    {% if p.total_available|default(0) <= 0 %}<span class="absolute bottom-3 left-3 bg-obsidian text-white px-2.5 py-1 text-[9px] uppercase tracking-widest">Épuisé</span>{% endif %}
+  </div>
+  <div class="pt-3"><p class="text-[10px] uppercase tracking-[.17em] text-neutral-500">{{ p.category_name|default('Collection') }}</p><h3 class="text-sm font-medium mt-1 truncate">{{ p.name }}</h3><div class="flex items-center justify-between gap-2 mt-2"><span class="text-sm font-semibold">{{ p.base_price|usd }}</span><span class="text-[11px] text-neutral-500">≈ {{ (p.base_price * rate)|number_format(0, ',', ' ') }} FC</span></div></div>
+</a>
+{% endfor %}
+</div>
