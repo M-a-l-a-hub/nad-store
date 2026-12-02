@@ -123,21 +123,28 @@ final class CatalogService
 
     public function addImage(int $productId, string $url, ?string $color = null, ?string $alt = null): void
     {
-        $posStmt = $this->pdo->prepare('SELECT COALESCE(MAX(position), -1) + 1 FROM product_images WHERE product_id = :pid');
-        $posStmt->execute(['pid' => $productId]);
-        $pos = (int) $posStmt->fetchColumn();
+        // A newly uploaded image becomes the primary photo. Existing images remain
+        // available in the gallery, but are shifted back one position.
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->prepare('UPDATE product_images SET position = position + 1 WHERE product_id = :pid')
+                ->execute(['pid' => $productId]);
 
-        $stmt = $this->pdo->prepare(<<<'SQL'
-            INSERT INTO product_images (product_id, color, url, alt_text, position)
-            VALUES (:pid, :color, :url, :alt, :pos)
-        SQL);
-        $stmt->execute([
-            'pid' => $productId,
-            'color' => $color !== '' ? $color : null,
-            'url' => $url,
-            'alt' => $alt,
-            'pos' => $pos,
-        ]);
+            $stmt = $this->pdo->prepare(<<<'SQL'
+                INSERT INTO product_images (product_id, color, url, alt_text, position)
+                VALUES (:pid, :color, :url, :alt, 0)
+            SQL);
+            $stmt->execute([
+                'pid' => $productId,
+                'color' => $color !== '' ? $color : null,
+                'url' => $url,
+                'alt' => $alt,
+            ]);
+            $this->pdo->commit();
+        } catch (\\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
     }
 
     public function moveImage(int $productId, int $imageId, string $direction): void
