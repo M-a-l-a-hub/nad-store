@@ -114,6 +114,30 @@ $input = static function ($request): array {
     $body = $request->getParsedBody();
     return is_array($body) ? $body : [];
 };
+$uploadedImage = static function ($request): ?string {
+    $files = $request->getUploadedFiles();
+    $file = $files['image_file'] ?? null;
+    if (!$file || $file->getError() === UPLOAD_ERR_NO_FILE) return null;
+    if ($file->getError() !== UPLOAD_ERR_OK) {
+        throw new InvalidArgumentException('Le transfert de la photo a échoué. Réessayez.');
+    }
+    $size = $file->getSize();
+    if ($size === null || $size < 1 || $size > 2 * 1024 * 1024) {
+        throw new InvalidArgumentException('La photo doit peser 2 Mo maximum.');
+    }
+    $stream = $file->getStream();
+    if ($stream->isSeekable()) $stream->rewind();
+    $contents = $stream->getContents();
+    if ($contents === '' || strlen($contents) > 2 * 1024 * 1024) {
+        throw new InvalidArgumentException('La photo est vide ou trop volumineuse.');
+    }
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $finfo->buffer($contents);
+    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+        throw new InvalidArgumentException('Format non accepté. Choisissez une photo JPG, PNG ou WebP.');
+    }
+    return 'data:' . $mime . ';base64,' . base64_encode($contents);
+};
 $checkCsrf = static function ($request) use ($csrf): bool {
     $body = $request->getParsedBody();
     return $csrf->verify(is_array($body) ? (string) ($body['_csrf'] ?? '') : null);
@@ -559,7 +583,7 @@ $app->post('/admin/bannieres', static function ($request, $response) use ($input
     if (!$user || $user['role'] !== 'owner') return $response->withStatus(403);
     $body = $input($request);
     try {
-        $image = trim((string) ($body['image_url'] ?? ''));
+        $image = $uploadedImage($request) ?? trim((string) ($body['image_url'] ?? ''));
         if ($image === '' || !str_starts_with($image, '/assets/images/') || str_contains($image, '..')) {
             throw new InvalidArgumentException('Utilisez une image déjà présente dans /assets/images/.');
         }
@@ -638,8 +662,8 @@ $app->post('/admin/produits', static function ($request, $response) use ($input,
             || $sku === '' || $size === '' || $color === '') {
             throw new InvalidArgumentException('Nom, catégorie, prix et première variante sont obligatoires.');
         }
-        if ($image !== '' && (!str_starts_with($image, '/assets/images/') || str_contains($image, '..'))) {
-            throw new InvalidArgumentException('L’image doit être un chemin local sous /assets/images/.');
+        if ($image !== '' && !str_starts_with($image, '/assets/images/') && !preg_match('#^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$#', $image)) {
+            throw new InvalidArgumentException('Choisissez une photo JPG, PNG ou WebP valide.');
         }
         $productId = $catalogService->createProduct([
             'name' => $name, 'category_id' => (int) ($body['category_id'] ?? 0),
@@ -687,10 +711,10 @@ $app->post('/admin/produits/{id}/images', static function ($request, $response, 
     $user = $auth->currentUser();
     if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
     $body = $input($request);
-    $image = trim((string) ($body['image_url'] ?? ''));
     try {
-        if ($image === '' || !str_starts_with($image, '/assets/images/') || str_contains($image, '..')) {
-            throw new InvalidArgumentException('Utilisez un chemin local sous /assets/images/.');
+        $image = $uploadedImage($request) ?? trim((string) ($body['image_url'] ?? ''));
+        if ($image === '' || (!str_starts_with($image, '/assets/images/') && !preg_match('#^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$#', $image))) {
+            throw new InvalidArgumentException('Choisissez une photo JPG, PNG ou WebP valide.');
         }
         $catalogService->addImage((int) $args['id'], $image, (string) ($body['color'] ?? ''), null);
         $flash->success('Image ajoutée.');
