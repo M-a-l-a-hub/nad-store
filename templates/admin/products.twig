@@ -42,10 +42,15 @@
                 <summary class="cursor-pointer inline-flex items-center justify-center min-h-11 px-4 rounded-xl border border-stone text-base font-semibold">＋ Remplacer / ajouter une photo</summary>
                 <form method="post" enctype="multipart/form-data" action="/admin/produits/{{ p.id }}/images" class="mt-3 p-4 rounded-xl bg-sand space-y-3">
                   {{ csrf_field() }}
-                  <label class="block text-sm font-semibold">Choisir la nouvelle photo principale
-                    <input type="file" name="image_file" accept="image/jpeg,image/png,image/webp" required data-image-input class="block w-full mt-2 text-base file:mr-3 file:min-h-12 file:px-4 file:rounded-xl file:border-0 file:bg-obsidian file:text-white file:font-semibold">
-                  </label>
-                  <img data-image-preview alt="Aperçu de la photo" class="hidden max-h-48 rounded-xl object-contain bg-white">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                    <label class="block text-sm font-semibold">Choisir la nouvelle photo principale
+                      <input type="file" name="image_file" accept="image/jpeg,image/png,image/webp" required data-image-input class="block w-full mt-2 text-base file:mr-3 file:min-h-12 file:px-4 file:rounded-xl file:border-0 file:bg-obsidian file:text-white file:font-semibold">
+                    </label>
+                    <div class="min-h-40 rounded-xl border border-dashed border-stone bg-white p-3 flex items-center justify-center overflow-hidden">
+                      <span data-image-placeholder class="text-sm text-neutral-500 text-center">L’aperçu de la nouvelle photo apparaîtra ici.</span>
+                      <img data-image-preview alt="Aperçu de la nouvelle photo" class="hidden w-full max-h-48 object-contain">
+                    </div>
+                  </div>
                   <button class="btn-secondary w-full !min-h-12 !text-base">Définir comme photo principale</button>
                   <p class="text-sm text-neutral-600">La nouvelle photo sera affichée en premier. Les anciennes photos restent dans la galerie. JPG, PNG ou WebP · 2 Mo maximum.</p>
                 </form>
@@ -98,11 +103,16 @@
         </div>
 
         <div class="border-t border-stone pt-5">
-          <label class="block text-base font-semibold">Photo du produit
-            <span class="block text-sm font-normal text-neutral-600 mt-1">Choisissez simplement une photo dans votre téléphone ou votre ordinateur.</span>
-            <input type="file" name="image_file" accept="image/jpeg,image/png,image/webp" data-image-input class="block w-full mt-3 text-base file:mr-3 file:min-h-12 file:px-4 file:rounded-xl file:border-0 file:bg-obsidian file:text-white file:font-semibold">
-          </label>
-          <img data-image-preview alt="Aperçu de la photo choisie" class="hidden max-h-56 mt-3 rounded-xl object-contain bg-sand">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+            <label class="block text-base font-semibold">Photo du produit
+              <span class="block text-sm font-normal text-neutral-600 mt-1">Choisissez une photo depuis votre téléphone ou votre ordinateur.</span>
+              <input type="file" name="image_file" accept="image/jpeg,image/png,image/webp" data-image-input class="block w-full mt-3 text-base file:mr-3 file:min-h-12 file:px-4 file:rounded-xl file:border-0 file:bg-obsidian file:text-white file:font-semibold">
+            </label>
+            <div class="min-h-44 rounded-xl border border-dashed border-stone bg-sand p-3 flex items-center justify-center overflow-hidden">
+              <span data-image-placeholder class="text-sm text-neutral-500 text-center">L’aperçu de votre photo apparaîtra ici.</span>
+              <img data-image-preview alt="Aperçu de la photo choisie" class="hidden w-full max-h-56 object-contain">
+            </div>
+          </div>
           <p class="text-sm text-neutral-600 mt-2">Photo facultative · JPG, PNG ou WebP · 2 Mo maximum.</p>
         </div>
         <label class="flex items-center gap-3 text-base"><input type="checkbox" name="is_featured" value="1" class="w-5 h-5"> Afficher ce produit sur l’accueil</label>
@@ -128,19 +138,33 @@
 <script>
 document.querySelectorAll('[data-image-input]').forEach(function(input) {
   input.addEventListener('change', function() {
-    var preview = input.closest('form').querySelector('[data-image-preview]');
+    var form = input.closest('form');
+    var preview = form.querySelector('[data-image-preview]');
+    var placeholder = form.querySelector('[data-image-placeholder]');
     if (!preview) return;
     var file = input.files && input.files[0];
-    if (!file) { preview.src = ''; preview.classList.add('hidden'); return; }
+    if (!file) {
+      if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+      preview.removeAttribute('src');
+      delete preview.dataset.objectUrl;
+      preview.classList.add('hidden');
+      if (placeholder) placeholder.classList.remove('hidden');
+      return;
+    }
     if (file.size > 2 * 1024 * 1024) {
       alert('La photo est trop volumineuse. Choisissez une image de 2 Mo maximum.');
       input.value = '';
-      preview.src = '';
+      preview.removeAttribute('src');
       preview.classList.add('hidden');
+      if (placeholder) placeholder.classList.remove('hidden');
       return;
     }
-    preview.src = URL.createObjectURL(file);
+    if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+    var objectUrl = URL.createObjectURL(file);
+    preview.src = objectUrl;
+    preview.dataset.objectUrl = objectUrl;
     preview.classList.remove('hidden');
+    if (placeholder) placeholder.classList.add('hidden');
   });
 });
 
