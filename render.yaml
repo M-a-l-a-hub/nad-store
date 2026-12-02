@@ -13,6 +13,8 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false
+      - key: ADMIN_SETUP_KEY
+        sync: false
       - key: PAYMENT_PROVIDER
         value: flexpay
       - key: PAYMENT_WEBHOOK_SECRET
