@@ -141,7 +141,7 @@ final class CatalogService
                 'alt' => $alt,
             ]);
             $this->pdo->commit();
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             $this->pdo->rollBack();
             throw $e;
         }
