@@ -111,6 +111,18 @@
     </section>
   </div>
 </div>
+<dialog data-image-confirm-dialog aria-labelledby="image-confirm-title" class="w-[min(92vw,38rem)] max-w-none rounded-2xl bg-white p-0 shadow-2xl backdrop:bg-black/60">
+  <div class="p-5 sm:p-7">
+    <p class="eyebrow">Vérification de la photo</p>
+    <h2 id="image-confirm-title" class="font-display text-2xl sm:text-3xl mt-2">Confirmer la photo principale</h2>
+    <p data-confirm-product-name class="text-sm text-neutral-600 mt-2"></p>
+    <img data-confirm-image-preview alt="Aperçu de la photo à définir comme principale" class="w-full max-h-[60vh] object-contain bg-sand mt-5">
+    <div class="flex flex-wrap justify-end gap-3 mt-6">
+      <button type="button" data-image-cancel class="btn-secondary">Annuler</button>
+      <button type="button" data-image-confirm class="btn-primary">Confirmer et définir</button>
+    </div>
+  </div>
+</dialog>
 {% endblock %}
 {% block scripts %}
 <script>
@@ -130,6 +142,53 @@ document.querySelectorAll('[data-image-input]').forEach(function(input) {
     preview.src = URL.createObjectURL(file);
     preview.classList.remove('hidden');
   });
+});
+
+const imageDialog = document.querySelector('[data-image-confirm-dialog]');
+const dialogPreview = imageDialog.querySelector('[data-confirm-image-preview]');
+const dialogProductName = imageDialog.querySelector('[data-confirm-product-name]');
+let pendingImageForm = null;
+let dialogPreviewUrl = null;
+
+document.querySelectorAll('form[action^="/admin/produits/"][action$="/images"]').forEach(function(form) {
+  form.addEventListener('submit', function(event) {
+    if (form.dataset.imageConfirmed === 'true') {
+      delete form.dataset.imageConfirmed;
+      return;
+    }
+
+    const input = form.querySelector('input[name="image_file"]');
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+
+    event.preventDefault();
+    pendingImageForm = form;
+    if (dialogPreviewUrl) URL.revokeObjectURL(dialogPreviewUrl);
+    dialogPreviewUrl = URL.createObjectURL(file);
+    dialogPreview.src = dialogPreviewUrl;
+    dialogProductName.textContent = form.closest('article').querySelector('h3').textContent.trim();
+    imageDialog.showModal();
+  });
+});
+
+imageDialog.querySelector('[data-image-cancel]').addEventListener('click', function() {
+  imageDialog.close();
+});
+
+imageDialog.querySelector('[data-image-confirm]').addEventListener('click', function() {
+  if (!pendingImageForm) return;
+  const form = pendingImageForm;
+  pendingImageForm = null;
+  form.dataset.imageConfirmed = 'true';
+  imageDialog.close();
+  form.requestSubmit();
+});
+
+imageDialog.addEventListener('close', function() {
+  pendingImageForm = null;
+  if (dialogPreviewUrl) URL.revokeObjectURL(dialogPreviewUrl);
+  dialogPreviewUrl = null;
+  dialogPreview.removeAttribute('src');
 });
 </script>
 {% endblock %}
