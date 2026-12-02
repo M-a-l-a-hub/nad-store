@@ -645,7 +645,7 @@ $app->get('/admin/produits', static function ($request, $response) use ($render,
         'categories' => $categories->allForAdmin(),
     ]);
 });
-$app->post('/admin/produits', static function ($request, $response) use ($input, $checkCsrf, $auth, $catalogService, $flash, $redirect, $ip) {
+$app->post('/admin/produits', static function ($request, $response) use ($input, $uploadedImage, $checkCsrf, $auth, $catalogService, $flash, $redirect, $ip) {
     if (!$checkCsrf($request)) return $response->withStatus(403);
     $user = $auth->currentUser();
     if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
@@ -706,7 +706,7 @@ $app->post('/admin/produits/{id}/variantes', static function ($request, $respons
     } catch (Throwable $e) { $flash->error($e->getMessage()); }
     return $redirect($response, '/admin/produits');
 });
-$app->post('/admin/produits/{id}/images', static function ($request, $response, $args) use ($input, $checkCsrf, $auth, $catalogService, $flash, $redirect) {
+$app->post('/admin/produits/{id}/images', static function ($request, $response, $args) use ($input, $uploadedImage, $checkCsrf, $auth, $catalogService, $flash, $redirect) {
     if (!$checkCsrf($request)) return $response->withStatus(403);
     $user = $auth->currentUser();
     if (!$user || !in_array($user['role'], ['owner','manager'], true)) return $response->withStatus(403);
