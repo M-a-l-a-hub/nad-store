@@ -415,6 +415,10 @@ $app->post('/compte/adresses/{id}/supprimer', static function ($request, $respon
     return $redirect($response, '/compte');
 });
 
+$app->get('/admin/', static function ($request, $response) {
+    return $response->withHeader('Location', '/admin')->withStatus(301);
+});
+
 $app->get('/admin', static function ($request, $response) use ($render, $auth, $orders) {
     $user = $auth->currentUser();
     if (!$user || !in_array($user['role'], ['owner','manager','packer'], true)) return $response->withHeader('Location', '/connexion')->withStatus(302);
