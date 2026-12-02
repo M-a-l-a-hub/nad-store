@@ -583,7 +583,7 @@ $app->post('/admin/bannieres', static function ($request, $response) use ($input
     if (!$user || $user['role'] !== 'owner') return $response->withStatus(403);
     $body = $input($request);
     try {
-        $image = $uploadedImage($request) ?? trim((string) ($body['image_url'] ?? ''));
+        $image = trim((string) ($body['image_url'] ?? ''));
         if ($image === '' || !str_starts_with($image, '/assets/images/') || str_contains($image, '..')) {
             throw new InvalidArgumentException('Utilisez une image déjà présente dans /assets/images/.');
         }
@@ -656,7 +656,7 @@ $app->post('/admin/produits', static function ($request, $response) use ($input,
         $sku = trim((string) ($body['sku'] ?? ''));
         $size = trim((string) ($body['size'] ?? ''));
         $color = trim((string) ($body['color'] ?? ''));
-        $image = trim((string) ($body['image_url'] ?? ''));
+        $image = $uploadedImage($request) ?? trim((string) ($body['image_url'] ?? ''));
         if ($name === '' || (int) ($body['category_id'] ?? 0) < 1
             || !preg_match('/^\d+(\.\d{1,2})?$/', $price) || (float) $price <= 0
             || $sku === '' || $size === '' || $color === '') {
