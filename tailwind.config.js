@@ -18,8 +18,8 @@ module.exports = {
         forest: '#1F4E3D',
       },
       fontFamily: {
-        display: ['"Cormorant Garamond"', 'Georgia', 'serif'],
-        sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['"Playfair Display"', 'Georgia', 'serif'],
+        sans: ['"DM Sans"', 'system-ui', '-apple-system', 'sans-serif'],
       },
       boxShadow: {
         editorial: '0 12px 40px -12px rgba(17, 17, 17, 0.10)',

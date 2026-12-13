@@ -31,7 +31,7 @@ final class DeliverySlipPdf
         $pdf->SetTextColor(90, 90, 90);
         $pdf->Cell(110, 5, self::latin1('Boutique de mode en ligne - Kinshasa, RDC'), 0, 0);
         $pdf->Cell(68, 5, self::latin1('Commande #' . $order['order_number']), 0, 1, 'R');
-        $pdf->Cell(110, 5, self::latin1('Contact : +243 810 000 000 | contact@nadstore.cd'), 0, 0);
+        $pdf->Cell(110, 5, self::latin1('Contact boutique : a configurer'), 0, 0);
         $pdf->Cell(68, 5, self::latin1('Date : ' . substr((string) $order['created_at'], 0, 16)), 0, 1, 'R');
 
         $pdf->Ln(4);

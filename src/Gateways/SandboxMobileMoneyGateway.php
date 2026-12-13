@@ -22,7 +22,7 @@ final class SandboxMobileMoneyGateway implements PaymentGatewayInterface
             providerRef: $ref,
             status: PaymentStatus::Pending,
             message: sprintf(
-                'Demande USSD envoyée sur le %s (%s). Veuillez confirmer avec votre code PIN.',
+                'MODE DÉMONSTRATION : aucune demande USSD réelle n’a été envoyée pour %s (%s).',
                 $phone,
                 strtoupper(str_replace('_', ' ', $operator))
             ),

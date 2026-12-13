@@ -35,10 +35,10 @@ final class LogSmsWhatsApp implements SmsWhatsAppInterface
             'channel' => $channel,
             'recipient' => $phone,
             'body' => $message,
-            'status' => 'sent',
+            'status' => 'logged',
         ]);
 
-        $this->logger->info(strtoupper($channel) . ' envoyé', [
+        $this->logger->info(strtoupper($channel) . ' simulé — notification journalisée', [
             'order_id' => $orderId,
             'phone' => $phone,
         ]);

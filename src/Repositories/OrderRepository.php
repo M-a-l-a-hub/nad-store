@@ -95,7 +95,12 @@ final class OrderRepository
         $stmt = $this->pdo->prepare('SELECT * FROM payments WHERE order_id = :id ORDER BY id DESC LIMIT 1');
         $stmt->execute(['id' => $orderId]);
         $row = $stmt->fetch();
-        return $row ?: null;
+        if (!$row) return null;
+        if (is_string($row['raw_payload'] ?? null)) {
+            $decoded = json_decode($row['raw_payload'], true);
+            $row['raw_payload'] = is_array($decoded) ? $decoded : [];
+        }
+        return $row;
     }
 
     /**
@@ -166,8 +171,11 @@ final class OrderRepository
             $params['date_to'] = (string) $filters['date_to'] . ' 23:59:59';
         }
         if (!empty($filters['q'])) {
-            $where[] = '(o.order_number ILIKE :q OR o.customer_name ILIKE :q OR o.customer_phone ILIKE :q)';
-            $params['q'] = '%' . trim((string) $filters['q']) . '%';
+            $where[] = '(o.order_number ILIKE :q_order OR o.customer_name ILIKE :q_name OR o.customer_phone ILIKE :q_phone)';
+            $search = '%' . trim((string) $filters['q']) . '%';
+            $params['q_order'] = $search;
+            $params['q_name'] = $search;
+            $params['q_phone'] = $search;
         }
 
         $sql = 'SELECT o.*, dz.commune, (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count

@@ -1,0 +1,15 @@
+{% extends "layout.twig" %}
+{% block title %}Mon compte — NAD’STORE{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto px-5 py-12">
+  <p class="eyebrow">Espace personnel</p><h1 class="font-display text-4xl mt-3">Mon compte</h1>
+  <section class="mt-8"><h2 class="font-display text-2xl mb-4">Mes commandes</h2><div class="bg-white border border-stone rounded-2xl overflow-hidden">
+  {% for o in orders %}<div class="p-5 border-b border-stone flex flex-wrap justify-between gap-3"><div><b>{{ o.order_number }}</b><p class="text-xs text-neutral-500 mt-1">{{ o.created_at|date('d/m/Y') }} · {{ o.item_count }} article(s)</p></div><div class="text-right"><span class="badge {{ o.status|status_badge }}">{{ o.status|status_label }}</span><p class="font-semibold text-sm mt-2">{{ o.total|usd }}</p></div></div>{% else %}<p class="p-8 text-sm text-neutral-500">Vous n’avez pas encore passé de commande.</p>{% endfor %}
+  </div></section>
+  <section class="mt-10"><h2 class="font-display text-2xl mb-4">Mes adresses</h2><div class="grid md:grid-cols-2 gap-4">
+  {% for a in addresses %}<div class="bg-white border border-stone rounded-2xl p-5"><div class="flex justify-between"><b class="text-sm">{{ a.label }}</b>{% if a.is_default %}<span class="text-[10px] text-emerald-700">Par défaut</span>{% endif %}</div><p class="text-xs text-neutral-500 mt-2">{{ a.address_line }} · {{ a.commune }}</p><p class="text-xs text-neutral-500 mt-1">{{ a.phone }}</p><form method="post" action="/compte/adresses/{{ a.id }}/supprimer" class="mt-4">{{ csrf_field() }}<button class="text-xs text-red-600 underline">Supprimer</button></form></div>{% else %}<p class="text-sm text-neutral-500">Aucune adresse enregistrée.</p>{% endfor %}
+  </div>
+  <form action="/compte/adresses" method="post" class="bg-white border border-stone rounded-2xl p-5 mt-5 max-w-2xl">{{ csrf_field() }}<h3 class="font-semibold text-sm mb-4">Ajouter une adresse</h3><div class="grid sm:grid-cols-2 gap-3"><label class="text-xs">Nom de l’adresse<input name="label" value="Domicile" class="input-field mt-1"></label><label class="text-xs">Commune<select name="zone_id" required class="input-field mt-1"><option value="">Choisir</option>{% for z in zones %}<option value="{{ z.id }}">{{ z.commune }}</option>{% endfor %}</select></label><label class="text-xs sm:col-span-2">Adresse complète<input name="address_line" required class="input-field mt-1"></label><label class="text-xs">Téléphone<input name="phone" required class="input-field mt-1"></label></div><label class="flex items-center gap-2 text-xs mt-4"><input type="checkbox" name="is_default" value="1"> Définir par défaut</label><button class="btn-primary mt-5">Enregistrer l’adresse</button></form></section>
+  <form action="/deconnexion" method="post" class="mt-10">{{ csrf_field() }}<button class="btn-secondary">Se déconnecter</button></form>
+</div>
+{% endblock %}

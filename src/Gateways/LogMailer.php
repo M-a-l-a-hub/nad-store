@@ -26,10 +26,10 @@ final class LogMailer implements MailerInterface
             'recipient' => $to,
             'subject' => $subject,
             'body' => $body,
-            'status' => 'sent',
+            'status' => 'logged',
         ]);
 
-        $this->logger->info('Email envoyé', [
+        $this->logger->info('Email simulé — notification journalisée', [
             'order_id' => $orderId,
             'to' => $to,
             'subject' => $subject,

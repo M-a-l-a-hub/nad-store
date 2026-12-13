@@ -1,0 +1,49 @@
+{% extends "layout.twig" %}
+{% block title %}NAD’STORE — Le style, à votre rythme{% endblock %}
+{% block content %}
+<section class="relative overflow-hidden bg-[#e8e0d5]">
+  {% set hero = hero_banners|first %}
+  <div class="max-w-7xl mx-auto grid lg:grid-cols-[.92fr_1.08fr] min-h-[570px] lg:min-h-[660px]">
+    <div class="px-6 sm:px-12 lg:px-16 py-16 lg:py-24 flex flex-col justify-center relative z-10">
+      <span class="text-[10px] uppercase tracking-[.28em] text-terracotta font-semibold mb-7">{{ hero.badge_text|default('Nouvelle collection') }}</span>
+      <h1 class="font-display text-5xl sm:text-6xl xl:text-[76px] leading-[1.08] max-w-xl text-balance">{{ hero.title|default('Le style se vit. Il ne se suit pas.') }}</h1>
+      <p class="mt-7 text-sm sm:text-base text-charcoal/75 leading-7 max-w-md">{{ hero.subtitle|default('Des essentiels soigneusement sélectionnés pour accompagner chaque moment de votre quotidien.') }}</p>
+      <div class="mt-9 flex flex-wrap gap-3"><a class="btn-primary" href="{{ hero.cta_url|default('/catalogue') }}">{{ hero.cta_label|default('Explorer la collection') }} <span>↗</span></a><a class="btn-secondary" href="/pages/a-propos">Notre univers</a></div>
+      <ul class="mt-14 pt-6 border-t border-obsidian/15 flex flex-wrap gap-x-8 gap-y-3 text-xs text-charcoal/80"><li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-terracotta"></span>Sélection soignée</li><li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-terracotta"></span>Paiement sécurisé</li><li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-terracotta"></span>Livraison à Kinshasa</li></ul>
+    </div>
+    <div class="relative min-h-[360px] lg:min-h-full">
+      <img src="{{ hero.image_url|default('/assets/images/banners/hero-editorial-1400.webp') }}" alt="Éditorial NAD’STORE" class="absolute inset-0 w-full h-full object-cover object-[78%_20%] lg:object-[72%_25%]">
+      <div class="absolute bottom-7 left-7 bg-ivory/90 backdrop-blur px-5 py-4 max-w-[230px]"><span class="text-[9px] uppercase tracking-[.22em] text-terracotta">NAD’STORE · ÉDITION 01</span><p class="font-display text-xl mt-1">L’élégance sans effort.</p></div>
+    </div>
+  </div>
+</section>
+<section class="max-w-7xl mx-auto px-5 sm:px-6 py-16 lg:py-20">
+  <div class="flex items-end justify-between gap-4 mb-8"><div><p class="eyebrow">Trouvez votre allure</p><h2 class="section-title">Explorer par univers</h2></div><a href="/catalogue" class="text-xs underline underline-offset-4">Tout découvrir ↗</a></div>
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+    {% set categoryFallbacks = [{'name':'Femme','slug':'femme','image':'/assets/images/products/robe-midi-terracotta.webp'},{'name':'Homme','slug':'homme','image':'/assets/images/products/costume-gombe.webp'},{'name':'Enfant','slug':'enfant','image':'/assets/images/products/robe-fille.webp'},{'name':'Accessoires','slug':'accessoires','image':'/assets/images/products/accessoires-luxe.webp'}] %}
+    {% for c in categoryFallbacks %}
+      <a href="/catalogue?genre={{ c.slug }}" class="group relative aspect-[.78] overflow-hidden bg-sand"><img src="{{ c.image }}" alt="{{ c.name }}" class="w-full h-full object-cover transition duration-700 group-hover:scale-105"><div class="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent"></div><div class="absolute bottom-5 left-5 text-white"><span class="font-display text-2xl sm:text-3xl">{{ c.name }}</span><span class="block text-[10px] tracking-[.18em] uppercase mt-1">Découvrir ↗</span></div></a>
+    {% endfor %}
+  </div>
+</section>
+{% if featured %}
+<section class="bg-white py-16 lg:py-20"><div class="max-w-7xl mx-auto px-5 sm:px-6"><div class="mb-8"><p class="eyebrow">L’essentiel NAD’STORE</p><h2 class="section-title">Nos pièces sélectionnées</h2></div>{% include "partials/product-grid.twig" with {items: featured, rate: rate} %}</div></section>
+{% endif %}
+{% if promo_banners|first %}
+<section class="max-w-7xl mx-auto px-5 sm:px-6 py-16"><div class="relative min-h-[270px] overflow-hidden bg-obsidian text-white grid md:grid-cols-2"><div class="p-8 sm:p-12 flex flex-col justify-center relative z-10"><p class="eyebrow text-terracotta">{{ promo_banners|first.badge_text }}</p><h2 class="font-display text-4xl mt-2">{{ promo_banners|first.title }}</h2><p class="text-white/65 text-sm mt-3 max-w-sm">{{ promo_banners|first.subtitle }}</p><a href="{{ promo_banners|first.cta_url }}" class="btn-accent self-start mt-6">{{ promo_banners|first.cta_label }}</a></div><img src="{{ promo_banners|first.image_url }}" alt="" class="w-full h-full min-h-[220px] object-cover opacity-80"></div></section>
+{% endif %}
+{% if new_arrivals %}
+<section class="max-w-7xl mx-auto px-5 sm:px-6 py-16">
+  <div class="mb-8"><p class="eyebrow">Fraîchement sélectionnées</p><h2 class="section-title">Les dernières arrivées</h2></div>
+  {% include "partials/product-grid.twig" with {items: new_arrivals, rate: rate} %}
+</section>
+{% endif %}
+{% if bestsellers %}
+<section class="max-w-7xl mx-auto px-5 sm:px-6 py-16"><div class="mb-8"><p class="eyebrow">Les favoris</p><h2 class="section-title">Les plus appréciés</h2></div>{% include "partials/product-grid.twig" with {items: bestsellers, rate: rate} %}</section>
+{% endif %}
+<section class="bg-sand/60 py-14"><div class="max-w-7xl mx-auto px-5 grid sm:grid-cols-3 gap-10 text-center">
+  <div><div class="mx-auto mb-3 w-11 h-11 grid place-items-center rounded-full bg-white text-terracotta"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7L12 3Z"/></svg></div><h3 class="font-semibold text-sm">Une sélection exigeante</h3><p class="text-xs text-neutral-600 mt-2">Des pièces choisies pour durer.</p></div>
+  <div><div class="mx-auto mb-3 w-11 h-11 grid place-items-center rounded-full bg-white text-terracotta"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></svg></div><h3 class="font-semibold text-sm">Livraison à Kinshasa</h3><p class="text-xs text-neutral-600 mt-2">Des frais transparents par commune.</p></div>
+  <div><div class="mx-auto mb-3 w-11 h-11 grid place-items-center rounded-full bg-white text-terracotta"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg></div><h3 class="font-semibold text-sm">À votre écoute</h3><p class="text-xs text-neutral-600 mt-2">Un accompagnement avant et après achat.</p></div>
+</div></section>
+{% endblock %}

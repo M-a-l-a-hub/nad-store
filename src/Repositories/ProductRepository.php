@@ -69,8 +69,9 @@ final class ProductRepository
 
         if (!empty($filters['q'])) {
             $q = trim((string) $filters['q']);
-            $where[] = '(p.name ILIKE :q_like OR p.description ILIKE :q_like OR similarity(p.name, :q_raw) > 0.18)';
-            $params['q_like'] = '%' . $q . '%';
+            $where[] = '(p.name ILIKE :q_name OR p.description ILIKE :q_description OR similarity(p.name, :q_raw) > 0.18)';
+            $params['q_name'] = '%' . $q . '%';
+            $params['q_description'] = '%' . $q . '%';
             $params['q_raw'] = $q;
         }
 
@@ -96,7 +97,7 @@ final class ProductRepository
                    c.name AS category_name,
                    c.slug AS category_slug,
                    b.name AS brand_name,
-                   (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.position ASC, pi.id ASC LIMIT 1) AS primary_image,
+                   (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY CASE WHEN pi.url LIKE 'data:image/%' THEN 0 ELSE 1 END, pi.position ASC, pi.id ASC LIMIT 1) AS primary_image,
                    COALESCE((SELECT SUM(pv.stock_qty - pv.reserved_qty) FROM product_variants pv WHERE pv.product_id = p.id), 0) AS total_available,
                    (SELECT json_agg(DISTINCT jsonb_build_object('color', pv.color, 'hex', pv.color_hex))
                     FROM product_variants pv WHERE pv.product_id = p.id) AS colors_json
@@ -142,7 +143,7 @@ final class ProductRepository
                    c.name AS category_name,
                    c.slug AS category_slug,
                    b.name AS brand_name,
-                   (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.position ASC, pi.id ASC LIMIT 1) AS primary_image,
+                   (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY CASE WHEN pi.url LIKE 'data:image/%' THEN 0 ELSE 1 END, pi.position ASC, pi.id ASC LIMIT 1) AS primary_image,
                    COALESCE((SELECT SUM(pv.stock_qty - pv.reserved_qty) FROM product_variants pv WHERE pv.product_id = p.id), 0) AS total_available,
                    (SELECT json_agg(DISTINCT jsonb_build_object('color', pv.color, 'hex', pv.color_hex))
                     FROM product_variants pv WHERE pv.product_id = p.id) AS colors_json
@@ -175,7 +176,7 @@ final class ProductRepository
                    c.name AS category_name,
                    c.slug AS category_slug,
                    b.name AS brand_name,
-                   (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.position ASC, pi.id ASC LIMIT 1) AS primary_image,
+                   (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY CASE WHEN pi.url LIKE 'data:image/%' THEN 0 ELSE 1 END, pi.position ASC, pi.id ASC LIMIT 1) AS primary_image,
                    COALESCE((SELECT SUM(pv.stock_qty - pv.reserved_qty) FROM product_variants pv WHERE pv.product_id = p.id), 0) AS total_available,
                    (SELECT json_agg(DISTINCT jsonb_build_object('color', pv.color, 'hex', pv.color_hex))
                     FROM product_variants pv WHERE pv.product_id = p.id) AS colors_json
@@ -292,7 +293,7 @@ final class ProductRepository
         $stmt = $this->pdo->prepare(<<<'SQL'
             SELECT p.id, p.name, p.slug, p.base_price,
                    c.name AS category_name,
-                   (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.position ASC, pi.id ASC LIMIT 1) AS image
+                   (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY CASE WHEN pi.url LIKE 'data:image/%' THEN 0 ELSE 1 END, pi.position ASC, pi.id ASC LIMIT 1) AS image
             FROM products p
             JOIN categories c ON c.id = p.category_id
             WHERE p.is_active = TRUE
@@ -335,7 +336,7 @@ final class ProductRepository
     {
         return $this->pdo->query(<<<'SQL'
             SELECT p.*, c.name AS category_name, b.name AS brand_name,
-                   (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.position ASC, pi.id ASC LIMIT 1) AS primary_image,
+                   (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY CASE WHEN pi.url LIKE 'data:image/%' THEN 0 ELSE 1 END, pi.position ASC, pi.id ASC LIMIT 1) AS primary_image,
                    COUNT(pv.id) AS variant_count,
                    COALESCE(SUM(pv.stock_qty - pv.reserved_qty), 0) AS total_available,
                    COALESCE(SUM(CASE WHEN (pv.stock_qty - pv.reserved_qty) <= pv.low_stock_threshold THEN 1 ELSE 0 END), 0) AS low_stock_count

@@ -194,8 +194,11 @@ final class UserRepository
         SQL;
         $params = [];
         if ($search !== null && trim($search) !== '') {
-            $sql .= ' AND (u.full_name ILIKE :q OR u.phone ILIKE :q OR u.email::text ILIKE :q)';
-            $params['q'] = '%' . trim($search) . '%';
+            $sql .= ' AND (u.full_name ILIKE :q_name OR u.phone ILIKE :q_phone OR u.email::text ILIKE :q_email)';
+            $like = '%' . trim($search) . '%';
+            $params['q_name'] = $like;
+            $params['q_phone'] = $like;
+            $params['q_email'] = $like;
         }
         $sql .= ' GROUP BY u.id ORDER BY u.created_at DESC';
 

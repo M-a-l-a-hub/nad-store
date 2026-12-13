@@ -21,14 +21,21 @@ final class AuthService
     public function currentUser(): ?array
     {
         $userId = $_SESSION['user_id'] ?? null;
+        $lastActivity = (int) ($_SESSION['last_activity'] ?? 0);
+        if ($lastActivity > 0 && time() - $lastActivity > 1800) {
+            unset($_SESSION['user_id'], $_SESSION['last_activity']);
+            if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
+            return null;
+        }
         if (!is_int($userId) && !ctype_digit((string) $userId)) {
             return null;
         }
         $user = $this->users->findById((int) $userId);
         if (!$user || !$user['is_active']) {
-            unset($_SESSION['user_id']);
+            unset($_SESSION['user_id'], $_SESSION['last_activity']);
             return null;
         }
+        $_SESSION['last_activity'] = time();
         return $user;
     }
 
@@ -43,6 +50,13 @@ final class AuthService
 
         if ($fullName === '' || ($email === null && $phone === null)) {
             throw new \InvalidArgumentException('Veuillez renseigner votre nom et au moins un email ou téléphone.');
+        }
+
+        if ($email !== null && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw new \InvalidArgumentException('Adresse e-mail invalide.');
+        }
+        if ($phone !== null && !preg_match('/^\+?[0-9]{9,15}$/', $phone)) {
+            throw new \InvalidArgumentException('Numéro de téléphone invalide.');
         }
 
         if (mb_strlen($password) < 8) {

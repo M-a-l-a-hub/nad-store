@@ -13,10 +13,12 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false
-      - key: ADMIN_SETUP_KEY
+      - key: APP_URL
+        sync: false
+      - key: WHATSAPP_BUSINESS_NUMBER
         sync: false
       - key: PAYMENT_PROVIDER
-        value: flexpay
+        value: sandbox
       - key: PAYMENT_WEBHOOK_SECRET
         sync: false
 

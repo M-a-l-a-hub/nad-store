@@ -1,0 +1,25 @@
+{% extends "layout.twig" %}
+{% block title %}{{ page_title }} — NAD’STORE{% endblock %}
+{% block content %}
+<div class="bg-sand/60 py-10 sm:py-14"><div class="max-w-7xl mx-auto px-5 sm:px-6"><p class="eyebrow">NAD’STORE · COLLECTION</p><h1 class="font-display text-4xl sm:text-5xl mt-2">{{ page_title }}</h1><p class="text-xs text-neutral-600 mt-3">{{ catalog.total }} pièce(s) à découvrir</p></div></div>
+<div class="max-w-7xl mx-auto px-5 sm:px-6 py-10">
+<form method="get" class="grid grid-cols-2 md:grid-cols-6 gap-3 mb-9 p-4 bg-white border border-stone/70 rounded-2xl">
+  <input name="q" value="{{ filters.q }}" placeholder="Rechercher…" class="input-field col-span-2 md:col-span-2">
+  <select name="taille" class="input-field"><option value="">Toutes les tailles</option>{% for s in filter_options.sizes %}<option value="{{ s }}" {{ filters.size == s ? 'selected' : '' }}>{{ s }}</option>{% endfor %}</select>
+  <select name="couleur" class="input-field"><option value="">Toutes les couleurs</option>{% for c in filter_options.colors %}<option value="{{ c.color }}" {{ filters.color == c.color ? 'selected' : '' }}>{{ c.color }}</option>{% endfor %}</select>
+  <select name="tri" class="input-field"><option value="nouveaute" {{ filters.tri == 'nouveaute' ? 'selected' : '' }}>Nouveautés</option><option value="prix_asc" {{ filters.tri == 'prix_asc' ? 'selected' : '' }}>Prix croissant</option><option value="prix_desc" {{ filters.tri == 'prix_desc' ? 'selected' : '' }}>Prix décroissant</option><option value="populaire" {{ filters.tri == 'populaire' ? 'selected' : '' }}>Populaires</option></select>
+  <button class="btn-primary col-span-2 md:col-span-1">Filtrer</button>
+  {% if active_category %}<input type="hidden" name="category" value="{{ active_category.slug }}">{% endif %}
+</form>
+{% if catalog.items %}{% include "partials/product-grid.twig" with {items: catalog.items, rate: usd_cdf_rate} %}
+{% if catalog.pages > 1 %}<div class="flex justify-center gap-2 mt-12">{% for n in 1..catalog.pages %}<a href="?{{ query_string }}{{ query_string ? '&' : '' }}page={{ n }}" class="w-10 h-10 grid place-items-center rounded-full {{ n == catalog.page ? 'bg-obsidian text-white' : 'bg-white border border-stone' }}">{{ n }}</a>{% endfor %}</div>{% endif %}
+{% else %}
+{% set has_filters = filters.q|default('') or filters.size|default('') or filters.color|default('') or filters.gender|default('') or active_category|default(false) %}
+{% if has_filters %}
+<div class="text-center py-24"><p class="font-display text-3xl">Aucune pièce trouvée</p><p class="text-sm text-neutral-600 mt-3">Essayez d’élargir vos critères.</p><a href="/catalogue" class="btn-secondary mt-6">Réinitialiser les filtres</a></div>
+{% else %}
+<div class="text-center py-24"><p class="font-display text-3xl">La collection arrive bientôt</p><p class="text-sm text-neutral-600 mt-3 max-w-sm mx-auto">Nous préparons une nouvelle sélection. Revenez très vite ou contactez-nous pour être informé(e) dès l’ouverture.</p><a href="/pages/contact" class="btn-secondary mt-6">Nous contacter</a></div>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

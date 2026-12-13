@@ -31,6 +31,12 @@
   .badge {
     @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium;
   }
+  .eyebrow {
+    @apply text-[10px] uppercase tracking-[.24em] font-semibold text-terracotta;
+  }
+  .section-title {
+    @apply font-display text-3xl sm:text-4xl mt-2;
+  }
 }
 
 /* Alpine cloak */

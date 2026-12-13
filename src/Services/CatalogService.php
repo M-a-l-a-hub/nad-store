@@ -123,20 +123,25 @@ final class CatalogService
 
     public function addImage(int $productId, string $url, ?string $color = null, ?string $alt = null): void
     {
-        $posStmt = $this->pdo->prepare('SELECT COALESCE(MAX(position), -1) + 1 FROM product_images WHERE product_id = :pid');
-        $posStmt->execute(['pid' => $productId]);
-        $pos = (int) $posStmt->fetchColumn();
-
+        // Insert the new photo directly at the front of the gallery.
+        // A single INSERT avoids a multi-statement transaction: a failed UPDATE
+        // can otherwise leave PostgreSQL's transaction aborted (SQLSTATE 25P02).
         $stmt = $this->pdo->prepare(<<<'SQL'
             INSERT INTO product_images (product_id, color, url, alt_text, position)
-            VALUES (:pid, :color, :url, :alt, :pos)
+            VALUES (
+                :pid,
+                :color,
+                :url,
+                :alt,
+                (SELECT COALESCE(MIN(position), 0) - 1 FROM product_images WHERE product_id = :pid_for_position)
+            )
         SQL);
         $stmt->execute([
             'pid' => $productId,
-            'color' => $color !== '' ? $color : null,
+            'pid_for_position' => $productId,
+            'color' => ($color !== null && $color !== '') ? $color : null,
             'url' => $url,
             'alt' => $alt,
-            'pos' => $pos,
         ]);
     }
 

@@ -34,6 +34,7 @@ final class CartService
                 'expires' => time() + (86400 * 30),
                 'path' => '/',
                 'httponly' => true,
+                'secure' => ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_ENV['APP_ENV'] ?? 'local') === 'production')),
                 'samesite' => 'Lax',
             ]);
         }
@@ -63,10 +64,21 @@ final class CartService
         foreach ($items as &$item) {
             $qty = (int) $item['quantity'];
             $available = max(0, (int) $item['available_qty']);
-            if ($available > 0 && $qty > $available) {
+            if ($available <= 0) {
+                $qty = 0;
+                $this->carts->setItemQuantity($cartId, (int) $item['variant_id'], 0);
+                $item['quantity'] = 0;
+                $item['unavailable'] = true;
+            } elseif ($qty > $available) {
                 $qty = $available;
                 $this->carts->setItemQuantity($cartId, (int) $item['variant_id'], $qty);
                 $item['quantity'] = $qty;
+            }
+            if ($qty === 0) {
+                $item['line_total'] = '0.00';
+                $item['line_total_usd'] = '$0.00';
+                $item['line_total_cdf'] = '0 FC';
+                continue;
             }
             $unit = Money::fromDecimal((string) $item['unit_price']);
             $lineTotal = $unit->multiply($qty);
@@ -77,6 +89,10 @@ final class CartService
             $item['line_total_cdf'] = $lineTotal->formatCdf($rate);
         }
         unset($item);
+        $items = array_values(array_filter(
+            $items,
+            static fn (array $item): bool => (int) $item['quantity'] > 0
+        ));
 
         return [
             'cart_id' => $cartId,
